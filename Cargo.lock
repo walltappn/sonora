@@ -4557,6 +4557,7 @@ dependencies = [
  "deunicode",
  "dirs 7.0.0",
  "env_logger",
+ "futures",
  "jellyfin",
  "local",
  "log",

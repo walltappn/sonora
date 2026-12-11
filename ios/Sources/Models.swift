@@ -38,6 +38,16 @@ struct Item: Codable, Hashable, Identifiable {
     var year: Int?
     var release: String?
     var track: Track?
+    /// What a radio on the home page grows from.
+    var seed: RadioSeed?
+}
+
+/// A song, artist, album or playlist a radio plays more like.
+struct RadioSeed: Codable, Hashable {
+    var kind: String
+    var id: String
+    var name: String
+    var cover: String?
 }
 
 struct Shelf: Codable, Hashable {

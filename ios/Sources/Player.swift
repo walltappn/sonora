@@ -71,15 +71,21 @@ final class Player {
     }
 
     func radio(of item: Item) {
-        activate()
-        notice = "Starting radio…"
-        send("collection_radio", ["kind": item.kind, "id": item.id])
+        radio(RadioSeed(kind: item.kind, id: item.id, name: item.name, cover: item.cover))
     }
 
     func radio(_ track: Track) {
         guard let id = track.id else { return }
+        radio(RadioSeed(kind: "track", id: id, name: track.name, cover: track.cover))
+    }
+
+    /// Plays songs like the seed for as long as it is left playing, and keeps it on the home page.
+    func radio(_ seed: RadioSeed) {
         activate()
-        send("radio", ["id": id])
+        notice = "Starting \(seed.name) Radio…"
+        var args: [String: Any] = ["kind": seed.kind, "id": seed.id, "name": seed.name]
+        if let cover = seed.cover { args["cover"] = cover }
+        send("start_radio", args)
     }
 
     func station(_ station: Station) {

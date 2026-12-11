@@ -160,7 +160,20 @@ struct ItemCard: View {
     let item: Item
 
     var body: some View {
-        if let track = item.track {
+        if let seed = item.seed {
+            Button {
+                player.radio(seed)
+            } label: {
+                card.overlay(alignment: .topTrailing) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.caption.weight(.bold))
+                        .padding(6)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .padding(6)
+                }
+            }
+            .buttonStyle(.plain)
+        } else if let track = item.track {
             Button {
                 player.playRelated(track)
             } label: {

@@ -65,7 +65,7 @@ pub struct Core {
     equalizer: Mutex<EqualizerWriter>,
     /// Taken while `deck` is held, never the other way round.
     pub settings: Mutex<Settings>,
-    session: Mutex<Option<Active>>,
+    pub session: Mutex<Option<Active>>,
     files: Mutex<Option<Arc<ProviderSession>>>,
     sign_in: Mutex<Option<Pending>>,
     sleep: Mutex<Option<AbortHandle>>,
@@ -889,7 +889,9 @@ impl Core {
     /// wants them, and otherwise playback ends.
     fn run_out(self: &Arc<Self>) {
         let last = lock(&self.deck).current_id().cloned();
-        let seed = match lock(&self.settings).autoplay {
+        // a radio goes on whatever autoplay says
+        let radio = lock(&self.deck).order.context_origin().map(String::as_str) == Some("radio");
+        let seed = match lock(&self.settings).autoplay || radio {
             true => last.as_ref().and_then(TrackId::provider).map(str::to_owned),
             false => None,
         };

@@ -19,6 +19,9 @@ pub struct Heard {
     pub track: Track,
     /// When it started, in seconds since the epoch.
     pub at: u64,
+    /// The service it played from, `None` for a file.
+    #[serde(default)]
+    pub provider: Option<String>,
 }
 
 /// A listen still to be sent, with the id of the service it goes to.
@@ -71,9 +74,16 @@ impl History {
         }
     }
 
-    pub fn add(&mut self, track: Track, at: SystemTime) {
+    pub fn add(&mut self, track: Track, at: SystemTime, provider: Option<String>) {
         let at = at.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
-        self.plays.insert(0, Heard { track, at });
+        self.plays.insert(
+            0,
+            Heard {
+                track,
+                at,
+                provider,
+            },
+        );
         self.plays.truncate(KEPT_PLAYS);
     }
 

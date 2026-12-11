@@ -7,7 +7,9 @@ struct HomeView: View {
         Group {
             if let account = session.account {
                 Loaded(id: account.slug) {
-                    try await Core.shared.call("home", as: [Shelf].self)
+                    // what was heard here comes first, and the service's own picks after it
+                    let mine = (try? await Core.shared.call("for_you", as: [Shelf].self)) ?? []
+                    return mine + (try await Core.shared.call("home", as: [Shelf].self))
                 } content: { shelves in
                     Shelves(shelves: shelves)
                 }

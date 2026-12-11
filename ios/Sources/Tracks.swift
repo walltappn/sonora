@@ -34,8 +34,13 @@ struct TrackMenu: View {
                 player.enqueue(track, next: false)
             }
             if session.account?.radio == true && !track.isLocal {
-                Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") {
+                Button("Song Radio", systemImage: "dot.radiowaves.left.and.right") {
                     player.radio(track)
+                }
+                if let artist = track.artistItem {
+                    Button("\(track.artists) Radio", systemImage: "person.wave.2") {
+                        player.radio(of: artist)
+                    }
                 }
             }
         }

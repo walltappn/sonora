@@ -20,6 +20,8 @@ pub struct Settings {
     pub skip_segments: bool,
     /// The songs picked in search, the last picked first.
     pub searched: Vec<Track>,
+    /// The radios started lately, the last first.
+    pub radios: Vec<crate::picks::Radio>,
     pub shuffle: bool,
     pub repeat: String,
     pub equalizer: bool,
@@ -54,6 +56,7 @@ impl Default for Settings {
             autoplay: true,
             skip_segments: false,
             searched: Vec::new(),
+            radios: Vec::new(),
             shuffle: false,
             repeat: "off".to_owned(),
             equalizer: false,

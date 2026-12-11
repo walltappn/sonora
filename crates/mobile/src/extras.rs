@@ -51,7 +51,16 @@ fn service(id: &str) -> Result<Arc<dyn Service>> {
 
 impl Core {
     /// The requests this part of the core answers, or `None` for one it does not know.
-    pub async fn extra(self: &Arc<Self>, method: &str, args: &Value) -> Option<Result<Value>> {
+    pub fn extra<'a>(
+        self: &'a Arc<Self>,
+        method: &'a str,
+        args: &'a Value,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<Result<Value>>> + Send + 'a>>
+    {
+        Box::pin(self.answer_extra(method, args))
+    }
+
+    async fn answer_extra(self: &Arc<Self>, method: &str, args: &Value) -> Option<Result<Value>> {
         Some(match method {
             "play_related" => self.play_related(args),
             "collection_radio" => self.collection_radio(args).await,
@@ -97,7 +106,7 @@ impl Core {
                 history.save();
                 Self::scrobblers()
             }),
-            _ => return None,
+            _ => return self.picks(method, args).await,
         })
     }
 
@@ -251,9 +260,15 @@ impl Core {
         }
         listen.counted = true;
         let at = listen.started;
+        let slug = match listen.track.id.as_ref().is_some_and(TrackId::plays_locally) {
+            true => None,
+            false => lock(&self.session)
+                .as_ref()
+                .map(|active| active.provider.slug().to_owned()),
+        };
         {
             let mut history = lock(&self.history);
-            history.add(listen.track.clone(), at);
+            history.add(listen.track.clone(), at, slug);
             for service in services() {
                 if scrobble::load(service.id()).linked() {
                     history.wait(service.id(), play.clone());
