@@ -25,6 +25,7 @@ use tokio::task::AbortHandle;
 
 use crate::deck::{Deck, Engine, Phase, repeat_from, repeat_id};
 use crate::listening::{History, Listen};
+use crate::ranking;
 use crate::settings::{Download, Settings, Station};
 use crate::wire;
 
@@ -763,11 +764,17 @@ impl Core {
         if found.is_failed() {
             return Err(found.tracks.err().context("the search failed")?);
         }
+        let tracks = found.tracks.unwrap_or_default();
+        let albums = found.albums.unwrap_or_default();
+        let playlists = found.playlists.unwrap_or_default();
+        let artists = ranking::artists(found.artists.unwrap_or_default(), &tracks, query);
+        let order = ranking::order(query, &tracks, &artists, &albums);
         Ok(json!({
-            "tracks": self.out(&found.tracks.unwrap_or_default()),
-            "albums": wire::list(&found.albums.unwrap_or_default(), wire::album),
-            "artists": wire::list(&found.artists.unwrap_or_default(), wire::artist),
-            "playlists": wire::list(&found.playlists.unwrap_or_default(), wire::playlist),
+            "order": order,
+            "tracks": self.out(&tracks),
+            "albums": wire::list(&albums, wire::album),
+            "artists": wire::list(&artists, wire::artist),
+            "playlists": wire::list(&playlists, wire::playlist),
         }))
     }
 

@@ -36,7 +36,7 @@ struct Cover: View {
     }
 
     private var blank: some View {
-        Image(systemName: "music.note").foregroundStyle(.secondary)
+        Image(systemName: round ? "person.fill" : "music.note").foregroundStyle(.secondary)
     }
 }
 

@@ -48,6 +48,14 @@ fn main() -> anyhow::Result<()> {
     for kind in ["tracks", "albums", "artists", "playlists"] {
         println!("{kind}: {}", found[kind].as_array().map_or(0, Vec::len));
     }
+    println!("order: {}", found["order"]);
+    for query in ["drake", "taylor swift", "bohemian rhapsody"] {
+        let found = core.block("search", &json!({ "query": query }))?;
+        println!(
+            "{query}: {} artist {} song {}",
+            found["order"], found["artists"][0]["name"], found["tracks"][0]["name"],
+        );
+    }
     let song = &found["tracks"][0];
     println!("first: {song}");
     core.block(

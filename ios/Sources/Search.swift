@@ -30,6 +30,9 @@ struct SearchView: View {
     @State private var problem: String?
     @State private var terms = SearchTerms()
     @State private var songs: [Track] = []
+    @State private var allSongs = false
+
+    private static let fewSongs = 6
 
     var body: some View {
         Group {
@@ -102,16 +105,14 @@ struct SearchView: View {
     private var list: some View {
         List {
             if let results {
-                if !results.tracks.isEmpty {
-                    Section("Songs") {
-                        ForEach(results.tracks.indices, id: \.self) {
-                            TrackRow(tracks: results.tracks, index: $0, tapped: { play($0) })
-                        }
+                ForEach(results.order, id: \.self) { kind in
+                    switch kind {
+                    case "artists": rows("Artists", results.artists)
+                    case "albums": rows("Albums", results.albums)
+                    case "playlists": rows("Playlists", results.playlists)
+                    default: songRows(results.tracks)
                     }
                 }
-                rows("Artists", results.artists)
-                rows("Albums", results.albums)
-                rows("Playlists", results.playlists)
             }
         }
         .listStyle(.plain)
@@ -124,6 +125,20 @@ struct SearchView: View {
                 if results.isEmpty { ContentUnavailableView.search(text: query) }
             } else {
                 ProgressView()
+            }
+        }
+    }
+
+    /// The first few songs, so what comes after them is not a long way down.
+    @ViewBuilder private func songRows(_ tracks: [Track]) -> some View {
+        if !tracks.isEmpty {
+            Section("Songs") {
+                ForEach(allSongs ? tracks.indices : tracks.indices.prefix(Self.fewSongs), id: \.self) {
+                    TrackRow(tracks: tracks, index: $0, tapped: { play($0) })
+                }
+                if !allSongs && tracks.count > Self.fewSongs {
+                    Button("Show All Songs") { withAnimation { allSongs = true } }
+                }
             }
         }
     }
@@ -165,6 +180,7 @@ struct SearchView: View {
 
     private func search() async {
         problem = nil
+        allSongs = false
         guard !query.isEmpty else {
             results = nil
             return

@@ -6,6 +6,7 @@ mod core;
 mod deck;
 mod extras;
 mod listening;
+mod ranking;
 mod settings;
 mod wire;
 

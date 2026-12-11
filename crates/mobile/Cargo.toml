@@ -12,6 +12,7 @@ crate-type = ["staticlib", "rlib"]
 anyhow.workspace = true
 apple.workspace = true
 deezer.workspace = true
+deunicode.workspace = true
 dirs.workspace = true
 env_logger.workspace = true
 jellyfin.workspace = true

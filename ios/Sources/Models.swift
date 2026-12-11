@@ -74,6 +74,8 @@ struct GenrePage: Codable {
 }
 
 struct SearchResults: Codable {
+    /// The kinds of result, best match first.
+    var order: [String] = []
     var tracks: [Track] = []
     var albums: [Item] = []
     var artists: [Item] = []

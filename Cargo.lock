@@ -4554,6 +4554,7 @@ dependencies = [
  "anyhow",
  "apple",
  "deezer",
+ "deunicode",
  "dirs 7.0.0",
  "env_logger",
  "jellyfin",
