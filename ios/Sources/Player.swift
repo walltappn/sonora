@@ -63,6 +63,19 @@ final class Player {
         notice = next ? "Playing next" : "Added to queue"
     }
 
+    /// Plays a song and lines up songs like it, rather than whatever it was listed with.
+    func playRelated(_ track: Track, searched: Bool = false) {
+        guard let id = track.id else { return }
+        activate()
+        send("play_related", ["id": id, "searched": searched])
+    }
+
+    func radio(of item: Item) {
+        activate()
+        notice = "Starting radio…"
+        send("collection_radio", ["kind": item.kind, "id": item.id])
+    }
+
     func radio(_ track: Track) {
         guard let id = track.id else { return }
         activate()

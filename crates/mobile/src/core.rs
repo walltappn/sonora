@@ -10,12 +10,13 @@ use logic::live::ListenMode;
 use logic::queue::{QueuePlacement, QueuePosition};
 use music::connect::Repeat;
 use music::equalizer::{Curve, Edit, EqualizerWriter};
-use music::features::{Downloads, Radio};
+use music::features::{Comments, Downloads, Radio, SkipSegments};
 use music::vault::Vault;
 use music::{
     Analyzer, Ask, Fraction, ItemId, LyricsProvider, LyricsQuery, Meter, MusicApi, MusicProvider,
     PlaybackConfig, PlaybackEvent, PlaybackEvents, PlaybackFactory, ProviderSession, Quality,
-    RadioStation, ScanDepth, SignIn, Track, TrackId, TrackKey, Transcode, Tuning, Unsubscribed,
+    RadioStation, ScanDepth, SignIn, SkipSegment, Track, TrackId, TrackKey, Transcode, Tuning,
+    Unsubscribed,
 };
 use serde_json::{Value, json};
 use storage::{Cache, Database};
@@ -23,6 +24,7 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use crate::deck::{Deck, Engine, Phase, repeat_from, repeat_id};
+use crate::listening::{History, Listen};
 use crate::settings::{Download, Settings, Station};
 use crate::wire;
 
@@ -38,9 +40,9 @@ const FAILURE_LIMIT: u8 = 5;
 const NO_ENGINE: &str = "nothing to play it with, sign in first";
 
 #[derive(Clone)]
-struct Active {
-    provider: Arc<dyn MusicProvider>,
-    session: Arc<ProviderSession>,
+pub struct Active {
+    pub provider: Arc<dyn MusicProvider>,
+    pub session: Arc<ProviderSession>,
 }
 
 /// A running sign-in: where the listener's answers go, and how to stop it.
@@ -50,7 +52,7 @@ struct Pending {
 }
 
 pub struct Core {
-    runtime: tokio::runtime::Runtime,
+    pub runtime: tokio::runtime::Runtime,
     sink: Sink,
     music: PathBuf,
     providers: Vec<Arc<dyn MusicProvider>>,
@@ -61,23 +63,30 @@ pub struct Core {
     analyzer: Analyzer,
     equalizer: Mutex<EqualizerWriter>,
     /// Taken while `deck` is held, never the other way round.
-    settings: Mutex<Settings>,
+    pub settings: Mutex<Settings>,
     session: Mutex<Option<Active>>,
     files: Mutex<Option<Arc<ProviderSession>>>,
     sign_in: Mutex<Option<Pending>>,
     sleep: Mutex<Option<AbortHandle>>,
-    deck: Mutex<Deck>,
+    pub deck: Mutex<Deck>,
+    /// The listen under way. No other lock is held while it is taken.
+    pub listen: Mutex<Option<Listen>>,
+    pub history: Mutex<History>,
+    /// The sections of the current song that are not music.
+    pub segments: Mutex<Vec<SkipSegment>>,
+    /// Held while listens are sent, so none goes out twice.
+    pub sending: tokio::sync::Mutex<()>,
     generation: Mutex<u64>,
     /// Every song sent to the app, so it can name one by its id alone.
     known: Mutex<HashMap<String, Track>>,
 }
 
 /// Takes a lock whatever a panicking holder left, since every value here stays usable.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn text<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
+pub fn text<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
     args[key]
         .as_str()
         .with_context(|| format!("the request is missing {key}"))
@@ -168,6 +177,10 @@ impl Core {
             sign_in: Mutex::new(None),
             sleep: Mutex::new(None),
             deck: Mutex::new(deck),
+            listen: Mutex::default(),
+            history: Mutex::new(History::load()),
+            segments: Mutex::default(),
+            sending: tokio::sync::Mutex::default(),
             generation: Mutex::new(0),
             known: Mutex::new(known),
         });
@@ -376,7 +389,10 @@ impl Core {
             "equalizer" => self.equalize(args),
             "set" => self.set(text(args, "key")?, &args["value"]),
             "sleep" => self.sleep(args["minutes"].as_f64()),
-            _ => self.transport(method, args),
+            _ => match self.extra(method, args).await {
+                Some(answer) => answer,
+                None => self.transport(method, args),
+            },
         }
     }
 
@@ -474,7 +490,7 @@ impl Core {
             .context("there is no such service")
     }
 
-    fn streaming(&self) -> Result<Active> {
+    pub fn streaming(&self) -> Result<Active> {
         lock(&self.session).clone().context("sign in first")
     }
 
@@ -486,7 +502,7 @@ impl Core {
     }
 
     /// Who knows about `id`: the listener's files or the signed-in provider.
-    fn api(&self, id: &str) -> Result<Arc<dyn MusicApi>> {
+    pub fn api(&self, id: &str) -> Result<Arc<dyn MusicApi>> {
         match ItemId::read(id).is_local() {
             true => self.local_api(),
             false => Ok(self.streaming()?.session.api.clone()),
@@ -503,6 +519,8 @@ impl Core {
                 "authenticated": active.session.authenticated,
                 "radio": active.session.features.has::<dyn Radio>(),
                 "downloads": active.session.features.has::<Downloads>(),
+                "comments": active.session.features.has::<dyn Comments>(),
+                "skips": active.session.features.has::<dyn SkipSegments>(),
             })
         });
         let providers: Vec<_> = self
@@ -519,6 +537,7 @@ impl Core {
                 "normalisation": settings.normalisation,
                 "gapless": settings.gapless,
                 "autoplay": settings.autoplay,
+                "sponsorblock": settings.skip_segments,
                 "equalizer": settings.equalizer,
                 "gains": settings.gains,
             },
@@ -611,7 +630,7 @@ impl Core {
     }
 
     /// Puts down the signed-in provider and everything playing from it.
-    fn leave(&self) {
+    fn leave(self: &Arc<Self>) {
         *lock(&self.session) = None;
         let (shuffle, repeat) = {
             let mut settings = lock(&self.settings);
@@ -630,7 +649,7 @@ impl Core {
     }
 
     /// Brings back the queue saved for `slug`, paused where it was.
-    fn revive(&self, slug: &str) {
+    fn revive(self: &Arc<Self>, slug: &str) {
         let saved = lock(&self.settings).resume.clone();
         let Some(saved) = saved.filter(|saved| saved.provider == slug) else {
             return;
@@ -670,7 +689,7 @@ impl Core {
     // Browsing
 
     /// Remembers `tracks` by id and shapes them for the app.
-    fn out(&self, tracks: &[Track]) -> Value {
+    pub fn out(&self, tracks: &[Track]) -> Value {
         let mut known = lock(&self.known);
         for track in tracks {
             if let Some(id) = &track.id {
@@ -697,14 +716,14 @@ impl Core {
         self.out(&tracks);
     }
 
-    fn track(&self, id: &str) -> Result<Track> {
+    pub fn track(&self, id: &str) -> Result<Track> {
         lock(&self.known)
             .get(id)
             .cloned()
             .context("that song is not known any more")
     }
 
-    fn tracks(&self, ids: &Value) -> Vec<Track> {
+    pub fn tracks(&self, ids: &Value) -> Vec<Track> {
         let known = lock(&self.known);
         ids.as_array()
             .into_iter()
@@ -823,7 +842,7 @@ impl Core {
 
     // Playing
 
-    fn play(self: &Arc<Self>, tracks: Vec<Track>, index: usize) -> Result<Value> {
+    pub fn play(self: &Arc<Self>, tracks: Vec<Track>, index: usize) -> Result<Value> {
         self.out(&tracks);
         let mut deck = lock(&self.deck);
         deck.failures = 0;
@@ -839,7 +858,7 @@ impl Core {
         }
     }
 
-    async fn similar(&self, id: &str) -> Result<Vec<Track>> {
+    pub async fn similar(&self, id: &str) -> Result<Vec<Track>> {
         let radio = self
             .streaming()?
             .session
@@ -1000,7 +1019,11 @@ impl Core {
             PlaybackEvent::Position { at, .. } => {
                 deck.position = at;
                 deck.preload();
+                if let Some(end) = self.skip_from(at, deck.duration) {
+                    deck.seek(end);
+                }
                 drop(deck);
+                self.follow();
                 return self.emit(json!({ "event": "position", "position": wire::seconds(at) }));
             }
             PlaybackEvent::Length { duration, .. } if !duration.is_zero() => {
@@ -1018,6 +1041,8 @@ impl Core {
                     _ => deck.order.advance().is_some() && deck.load(Duration::ZERO, true),
                 };
                 drop(deck);
+                // a song on repeat is heard anew each time
+                *lock(&self.listen) = None;
                 if !moved {
                     self.run_out();
                 }
@@ -1064,7 +1089,7 @@ impl Core {
     }
 
     /// Leaves the current song paused and says why it does not play.
-    fn stuck(&self, mut deck: MutexGuard<'_, Deck>, why: &str) {
+    fn stuck(self: &Arc<Self>, mut deck: MutexGuard<'_, Deck>, why: &str) {
         deck.phase = Phase::Paused;
         deck.wants_play = false;
         deck.unloaded = true;
@@ -1073,7 +1098,7 @@ impl Core {
         self.publish();
     }
 
-    fn notice(&self, text: &str) {
+    pub fn notice(&self, text: &str) {
         self.emit(json!({ "event": "notice", "text": text }));
     }
 
@@ -1104,7 +1129,8 @@ impl Core {
     }
 
     /// Tells the app what plays and what follows.
-    pub fn publish(&self) {
+    pub fn publish(self: &Arc<Self>) {
+        self.follow();
         let snapshot = lock(&self.deck).snapshot();
         self.emit(snapshot);
     }
@@ -1129,7 +1155,7 @@ impl Core {
 
     // Settings
 
-    fn change(&self, edit: impl FnOnce(&mut Settings)) {
+    pub fn change(&self, edit: impl FnOnce(&mut Settings)) {
         let mut settings = lock(&self.settings);
         edit(&mut settings);
         settings.save();
@@ -1143,6 +1169,7 @@ impl Core {
             }
             "normalisation" => self.change(|settings| settings.normalisation = *value == true),
             "gapless" => self.change(|settings| settings.gapless = *value == true),
+            "sponsorblock" => self.change(|settings| settings.skip_segments = *value == true),
             "autoplay" => self.change(|settings| settings.autoplay = *value == true),
             _ => bail!("there is no {key} setting"),
         }
@@ -1196,7 +1223,7 @@ impl Core {
 
     // Downloads
 
-    async fn download(&self, id: &str) -> Result<Value> {
+    pub async fn download(&self, id: &str) -> Result<Value> {
         let track = self.track(id)?;
         let slug = self.streaming()?.provider.slug();
         let track_id = track.id.clone().context("that song has no id")?;

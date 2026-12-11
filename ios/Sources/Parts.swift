@@ -98,127 +98,6 @@ struct Loaded<Value, Content: View>: View {
     }
 }
 
-struct TrackRow: View {
-    @Environment(Player.self) private var player
-    @Environment(Session.self) private var session
-    @Environment(\.openItem) private var openItem
-    let tracks: [Track]
-    let index: Int
-    /// The playlist the row belongs to, when the listener may edit it.
-    var playlist: Item?
-    var downloaded = false
-    var changed: () -> Void = {}
-
-    @State private var picking = false
-
-    private var track: Track { tracks[index] }
-    private var isCurrent: Bool { track.id != nil && player.track?.id == track.id }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                player.play(tracks, at: index)
-            } label: {
-                label
-            }
-            .disabled(!track.playable)
-            .opacity(track.playable ? 1 : 0.4)
-            Menu("More", systemImage: "ellipsis") { actions }
-                .labelStyle(.iconOnly)
-                .frame(width: 36, height: 44)
-                .foregroundStyle(.secondary)
-        }
-        .buttonStyle(.plain)
-        .contextMenu { actions }
-        .sheet(isPresented: $picking) { PlaylistPicker(track: track) }
-    }
-
-    private var label: some View {
-        HStack(spacing: 12) {
-            Cover(address: track.cover, side: 46)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(track.name)
-                    .foregroundStyle(isCurrent ? Color.accentColor : Color.primary)
-                HStack(spacing: 4) {
-                    if track.explicit { Image(systemName: "e.square.fill") }
-                    Text(track.artists)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .contentShape(.rect)
-    }
-
-    @ViewBuilder private var actions: some View {
-        Section {
-            Button("Play Next", systemImage: "text.insert") { player.enqueue(track, next: true) }
-            Button("Add to Queue", systemImage: "text.append") {
-                player.enqueue(track, next: false)
-            }
-            if session.account?.radio == true && !track.isLocal {
-                Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") {
-                    player.radio(track)
-                }
-            }
-        }
-        Section {
-            Button("Like", systemImage: "heart") { save(true) }
-            Button("Remove Like", systemImage: "heart.slash") { save(false) }
-            Button("Add to Playlist…", systemImage: "text.badge.plus") { picking = true }
-            downloading
-            if let playlist {
-                Button("Remove from Playlist", systemImage: "minus.circle", role: .destructive) {
-                    perform(
-                        "remove_from_playlist", ["id": playlist.id, "track": track.id ?? ""],
-                        done: "Removed")
-                }
-            }
-        }
-        Section {
-            if let album = track.albumItem {
-                Button("Go to Album", systemImage: "square.stack") { openItem(album) }
-            }
-            if let artist = track.artistItem {
-                Button("Go to Artist", systemImage: "music.mic") { openItem(artist) }
-            }
-        }
-    }
-
-    @ViewBuilder private var downloading: some View {
-        if downloaded {
-            Button("Remove Download", systemImage: "trash", role: .destructive) {
-                perform("remove_download", ["id": track.id ?? ""], done: "Download removed")
-            }
-        } else if session.account?.downloads == true && !track.isLocal {
-            Button("Download", systemImage: "arrow.down.circle") {
-                player.notice = "Downloading…"
-                perform("download", ["id": track.id ?? ""], done: "Downloaded")
-            }
-        }
-    }
-
-    private func save(_ saved: Bool) {
-        perform(
-            "save", ["kind": "track", "id": track.id ?? "", "saved": saved],
-            done: saved ? "Liked" : "Like removed")
-    }
-
-    private func perform(_ method: String, _ args: [String: Any], done: String) {
-        Task {
-            do {
-                try await Core.shared.run(method, args)
-                player.notice = done
-                changed()
-            } catch {
-                player.notice = error.localizedDescription
-            }
-        }
-    }
-}
-
 /// Picks a playlist for a song, or makes a new one for it.
 struct PlaylistPicker: View {
     @Environment(Player.self) private var player
@@ -283,7 +162,7 @@ struct ItemCard: View {
     var body: some View {
         if let track = item.track {
             Button {
-                player.play([track])
+                player.playRelated(track)
             } label: {
                 card
             }

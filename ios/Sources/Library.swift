@@ -4,10 +4,21 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @Environment(Session.self) private var session
     @Environment(Player.self) private var player
+    @Environment(Pins.self) private var pins
     @State private var importing = false
 
     var body: some View {
         List {
+            if !pins.items.isEmpty {
+                Section("Pinned") {
+                    ForEach(pins.items, id: \.self) { item in
+                        ItemRow(item: item)
+                            .swipeActions {
+                                Button("Unpin") { pins.toggle(item) }
+                            }
+                    }
+                }
+            }
             if let account = session.account {
                 Section(account.name) {
                     row("Playlists", "music.note.list", "playlists")
@@ -21,6 +32,8 @@ struct LibraryView: View {
                 NavigationLink(value: LibraryList(title: "Downloads", kind: "downloads", local: false)) {
                     Label("Downloads", systemImage: "arrow.down.circle")
                 }
+                row("History", "clock.arrow.circlepath", "history", local: true)
+                row("Most Played", "chart.bar", "top", local: true)
                 row("Songs", "music.note", "tracks", local: true)
                 row("Albums", "square.stack", "albums", local: true)
                 row("Artists", "music.mic", "artists", local: true)
@@ -92,36 +105,27 @@ struct LibraryListView: View {
 
     private var kind: String { list.kind }
     private var local: Bool { list.local }
-    private var ofTracks: Bool { ["tracks", "liked", "recent", "downloads"].contains(kind) }
+    private var ofTracks: Bool { ["tracks", "liked", "recent", "downloads", "history", "top"].contains(kind) }
 
     var body: some View {
         Group {
             if ofTracks {
                 Loaded(id: session.library) {
-                    if kind == "downloads" {
-                        return try await Core.shared.call("downloads", as: [Track].self)
+                    if ["downloads", "history", "top"].contains(kind) {
+                        return try await Core.shared.call(kind, as: [Track].self)
                     }
                     return try await Core.shared.call(
                         "library", ["kind": kind, "local": local], as: [Track].self)
                 } content: { tracks in
-                    List {
-                        if !tracks.isEmpty {
-                            PlayButtons(tracks: tracks).listRowSeparator(.hidden)
-                        }
-                        ForEach(tracks.indices, id: \.self) {
-                            TrackRow(tracks: tracks, index: $0, downloaded: kind == "downloads")
-                        }
-                    }
-                    .listStyle(.plain)
-                    .overlay { if tracks.isEmpty { empty } }
+                    TrackList(tracks: tracks)
+                        .overlay { if tracks.isEmpty { empty } }
                 }
             } else {
                 Loaded(id: session.library) {
                     try await Core.shared.call(
                         "library", ["kind": kind, "local": local], as: [Item].self)
                 } content: { items in
-                    List(items.indices, id: \.self) { ItemRow(item: items[$0]) }
-                        .listStyle(.plain)
+                    ItemList(items: items)
                         .overlay { if items.isEmpty { empty } }
                 }
             }
@@ -132,7 +136,34 @@ struct LibraryListView: View {
     private var empty: some View {
         ContentUnavailableView(
             "Nothing here yet", systemImage: "music.note",
-            description: local ? Text("Import music from the Library tab, or copy files to Sonora › Music in the Files app.") : nil)
+            description: local && !["history", "top"].contains(kind) ? Text("Import music from the Library tab, or copy files to Sonora › Music in the Files app.") : nil)
+    }
+}
+
+/// A list of albums, artists or playlists that can be searched and sorted.
+struct ItemList: View {
+    let items: [Item]
+    @State private var query = ""
+    @AppStorage("itemsByName") private var byName = false
+
+    private var shown: [Item] {
+        let found = query.isEmpty
+            ? items
+            : items.filter {
+                "\($0.name) \($0.subtitle ?? "")".localizedStandardContains(query)
+            }
+        guard byName else { return found }
+        return found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    var body: some View {
+        let shown = self.shown
+        List(shown.indices, id: \.self) { ItemRow(item: shown[$0]) }
+            .listStyle(.plain)
+            .searchable(text: $query, prompt: "Find in this list")
+            .toolbar {
+                Toggle("Sort by Name", systemImage: "textformat", isOn: $byName)
+            }
     }
 }
 

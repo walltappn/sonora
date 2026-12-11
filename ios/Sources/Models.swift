@@ -130,6 +130,8 @@ struct Account: Codable {
     var authenticated: Bool
     var radio: Bool
     var downloads: Bool
+    var comments: Bool
+    var skips: Bool
 }
 
 struct Preferences: Codable {
@@ -137,6 +139,7 @@ struct Preferences: Codable {
     var normalisation = true
     var gapless = true
     var autoplay = true
+    var sponsorblock = false
     var equalizer = false
     var gains = [Double](repeating: 0, count: 10)
 }
@@ -180,6 +183,39 @@ struct PlayerSnapshot: Codable {
     var shuffle: Bool
     var `repeat`: String
     var upcoming: [Row]
+}
+
+struct SongDetails: Codable {
+    struct Credit: Codable {
+        var name: String
+        var role: String
+    }
+
+    var credits: [Credit]
+    var description: String?
+    var label: String?
+    var likes: Int?
+    var plays: Int?
+    var genres: [String]
+    var bpm: Double?
+}
+
+struct Comment: Codable {
+    var author: String
+    var avatar: String?
+    var body: String
+    var at: Double?
+    var likes: Int?
+    var reply: Bool
+}
+
+struct Scrobbler: Codable, Identifiable {
+    var id: String
+    var name: String
+    var linked: Bool
+    var account: String
+    var link: String
+    var signup: String?
 }
 
 func clock(_ seconds: Double) -> String {

@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(Session.self) private var session
     @State private var choosing = false
+    @State private var clearing = false
 
     var body: some View {
         Form {
@@ -28,7 +29,15 @@ struct SettingsView: View {
                 Toggle("Gapless playback", isOn: bind(\.gapless, "gapless"))
                 Toggle("Even out volume", isOn: bind(\.normalisation, "normalisation"))
                 Toggle("Autoplay similar songs", isOn: bind(\.autoplay, "autoplay"))
+                if session.account?.skips == true {
+                    Toggle("Skip non-music parts", isOn: bind(\.sponsorblock, "sponsorblock"))
+                }
                 NavigationLink("Equalizer") { EqualizerView() }
+            }
+            LooksSettings()
+            Section("Listening") {
+                NavigationLink("Scrobbling") { ScrobblingView() }
+                Button("Clear Listening History", role: .destructive) { clearing = true }
             }
             Section {
                 Link("Source code", destination: URL(string: "https://github.com/sonorahq/sonora")!)
@@ -40,6 +49,13 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .sheet(isPresented: $choosing) { ServicesView() }
+        .confirmationDialog(
+            "Clear the history on this iPhone?", isPresented: $clearing, titleVisibility: .visible
+        ) {
+            Button("Clear History", role: .destructive) {
+                Task { try? await Core.shared.run("clear_history") }
+            }
+        }
     }
 
     private func bind<T>(_ path: WritableKeyPath<Preferences, T>, _ key: String) -> Binding<T> {

@@ -4,6 +4,8 @@
 
 mod core;
 mod deck;
+mod extras;
+mod listening;
 mod settings;
 mod wire;
 

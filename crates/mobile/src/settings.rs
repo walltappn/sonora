@@ -16,6 +16,10 @@ pub struct Settings {
     pub gapless: bool,
     /// Whether similar songs follow once the queue runs out.
     pub autoplay: bool,
+    /// Whether sections that are not music are skipped, where the service knows them.
+    pub skip_segments: bool,
+    /// The songs picked in search, the last picked first.
+    pub searched: Vec<Track>,
     pub shuffle: bool,
     pub repeat: String,
     pub equalizer: bool,
@@ -48,6 +52,8 @@ impl Default for Settings {
             normalisation: true,
             gapless: true,
             autoplay: true,
+            skip_segments: false,
+            searched: Vec::new(),
             shuffle: false,
             repeat: "off".to_owned(),
             equalizer: false,

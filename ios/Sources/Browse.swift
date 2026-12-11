@@ -42,114 +42,6 @@ struct Shelves: View {
     }
 }
 
-struct SearchView: View {
-    @Environment(Session.self) private var session
-    @State private var query = ""
-    @State private var results: SearchResults?
-    @State private var problem: String?
-
-    var body: some View {
-        Group {
-            if session.account == nil {
-                SignedOutView()
-            } else if query.isEmpty {
-                GenresView()
-            } else {
-                list
-            }
-        }
-        .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Songs, albums, artists")
-        .autocorrectionDisabled()
-        .task(id: query) { await search() }
-    }
-
-    private var list: some View {
-        List {
-            if let results {
-                if !results.tracks.isEmpty {
-                    Section("Songs") {
-                        ForEach(results.tracks.indices, id: \.self) {
-                            TrackRow(tracks: results.tracks, index: $0)
-                        }
-                    }
-                }
-                rows("Artists", results.artists)
-                rows("Albums", results.albums)
-                rows("Playlists", results.playlists)
-            }
-        }
-        .listStyle(.plain)
-        .overlay {
-            if let problem {
-                ContentUnavailableView(
-                    "Search failed", systemImage: "wifi.exclamationmark",
-                    description: Text(problem))
-            } else if let results {
-                if results.isEmpty { ContentUnavailableView.search(text: query) }
-            } else {
-                ProgressView()
-            }
-        }
-    }
-
-    @ViewBuilder private func rows(_ title: LocalizedStringKey, _ items: [Item]) -> some View {
-        if !items.isEmpty {
-            Section(title) {
-                ForEach(items.indices, id: \.self) { ItemRow(item: items[$0]) }
-            }
-        }
-    }
-
-    private func search() async {
-        problem = nil
-        guard !query.isEmpty else {
-            results = nil
-            return
-        }
-        // waits for a pause in typing
-        try? await Task.sleep(for: .milliseconds(350))
-        guard !Task.isCancelled else { return }
-        do {
-            let found = try await Core.shared.call(
-                "search", ["query": query], as: SearchResults.self)
-            guard !Task.isCancelled else { return }
-            results = found
-        } catch {
-            guard !Task.isCancelled else { return }
-            results = nil
-            problem = error.localizedDescription
-        }
-    }
-}
-
-struct GenresView: View {
-    @Environment(Session.self) private var session
-
-    var body: some View {
-        Loaded(id: session.account?.slug) {
-            // a service without genres still searches
-            (try? await Core.shared.call("genres", as: [Item].self)) ?? []
-        } content: { (genres: [Item]) in
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                    ForEach(genres.indices, id: \.self) { index in
-                        NavigationLink(value: genres[index]) {
-                            Text(genres[index].name)
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                                .padding(.horizontal)
-                                .background(.quaternary, in: .rect(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding()
-            }
-        }
-    }
-}
-
 /// The page of whatever an item names.
 struct ItemPage: View {
     let item: Item
@@ -176,11 +68,24 @@ struct GenreView: View {
     }
 }
 
-struct SaveButtons: View {
+/// What can be done with an album, artist or playlist.
+struct ItemMenu: View {
     @Environment(Player.self) private var player
+    @Environment(Session.self) private var session
+    @Environment(Pins.self) private var pins
     let item: Item
 
     var body: some View {
+        if session.account?.radio == true {
+            Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") {
+                player.radio(of: item)
+            }
+        }
+        Button(pins.has(item) ? "Unpin" : "Pin to Library", systemImage: "pin") {
+            pins.toggle(item)
+        }
+        Button("Share", systemImage: "square.and.arrow.up") { share(item.kind, item.id, player) }
+        Divider()
         Button("Add to Library", systemImage: "plus") { save(true) }
         Button("Remove from Library", systemImage: "minus") { save(false) }
     }
@@ -201,6 +106,7 @@ struct SaveButtons: View {
 /// An album or a playlist.
 struct CollectionView: View {
     @Environment(Player.self) private var player
+    @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let item: Item
 
@@ -208,6 +114,15 @@ struct CollectionView: View {
     @State private var more: String?
     @State private var deleting = false
     @State private var reload = 0
+    @State private var renaming = false
+    @State private var name = ""
+    @State private var query = ""
+    @State private var related: [Item] = []
+
+    private var found: [Track] {
+        guard !query.isEmpty else { return tracks }
+        return tracks.filter { "\($0.name) \($0.artists)".localizedStandardContains(query) }
+    }
 
     var body: some View {
         Loaded(id: reload) {
@@ -225,14 +140,47 @@ struct CollectionView: View {
         ) {
             Button("Delete Playlist", role: .destructive) { delete() }
         }
+        .alert("Rename Playlist", isPresented: $renaming) {
+            TextField("Name", text: $name)
+            Button("Rename") { rename() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .searchable(text: $query, prompt: "Find in this list")
+        .task {
+            guard item.kind == "album" else { return }
+            related = (try? await Core.shared.call("album_related", ["id": item.id])) ?? []
+        }
+    }
+
+    /// The item as the page came to know it, so a pin keeps its name and cover.
+    private func pinned(_ shown: Item) -> Item {
+        var kept = item
+        if !shown.name.isEmpty { kept.name = shown.name }
+        kept.subtitle = shown.subtitle ?? kept.subtitle
+        kept.cover = shown.cover ?? kept.cover
+        kept.art = shown.art ?? kept.art
+        return kept
+    }
+
+    private func rename() {
+        guard !name.isEmpty else { return }
+        Task {
+            do {
+                try await Core.shared.run("rename_playlist", ["id": item.id, "name": name])
+                reload += 1
+            } catch {
+                player.notice = error.localizedDescription
+            }
+        }
     }
 
     private func list(_ shown: Item) -> some View {
-        List {
+        let found = self.found
+        return List {
             header(shown).listRowSeparator(.hidden)
-            ForEach(tracks.indices, id: \.self) { index in
+            ForEach(found.indices, id: \.self) { index in
                 TrackRow(
-                    tracks: tracks, index: index,
+                    tracks: found, index: index,
                     playlist: shown.editable == true ? shown : nil,
                     changed: { if shown.editable == true { reload += 1 } }
                 )
@@ -242,16 +190,30 @@ struct CollectionView: View {
                     .frame(maxWidth: .infinity)
                     .task(id: more) { await fetch(more) }
             }
+            if !related.isEmpty {
+                ItemShelf(title: "You Might Also Like", items: related)
+                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                    .listRowSeparator(.hidden)
+            }
         }
         .listStyle(.plain)
         .toolbar {
             Menu("More", systemImage: "ellipsis.circle") {
+                if session.account?.downloads == true {
+                    Button("Download All", systemImage: "arrow.down.circle") {
+                        player.notice = "Downloading…"
+                        player.send("download_all", ["ids": tracks.compactMap(\.id)])
+                    }
+                }
+                ItemMenu(item: pinned(shown))
                 if shown.owned == true && item.kind == "playlist" {
+                    Button("Rename…", systemImage: "pencil") {
+                        name = shown.name
+                        renaming = true
+                    }
                     Button("Delete Playlist", systemImage: "trash", role: .destructive) {
                         deleting = true
                     }
-                } else {
-                    SaveButtons(item: item)
                 }
             }
         }
@@ -357,7 +319,7 @@ struct ArtistView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Menu("More", systemImage: "ellipsis.circle") { SaveButtons(item: item) }
+            Menu("More", systemImage: "ellipsis.circle") { ItemMenu(item: item) }
         }
     }
 

@@ -5,7 +5,11 @@ struct NowPlayingView: View {
     private enum Pane { case art, lyrics, queue }
 
     @Environment(Player.self) private var player
+    @Environment(Session.self) private var session
+    /// Closes the player and opens a page.
+    let open: @MainActor (Item) -> Void
     @State private var pane = Pane.art
+    @State private var sheet: TrackSheet?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -22,12 +26,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(player.title ?? player.track?.name ?? "Nothing playing").font(.title3.bold())
-                Text(player.track?.artists ?? "").foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            heading
             if player.track?.isStation == true {
                 Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.caption)
             } else {
@@ -38,6 +37,57 @@ struct NowPlayingView: View {
         }
         .padding(24)
         .padding(.top, 8)
+        .background { backdrop }
+        .sheet(item: $sheet) { sheet in
+            if let track = player.track { sheet.view(track) }
+        }
+    }
+
+    /// The cover, blown up and blurred behind everything.
+    private var backdrop: some View {
+        ZStack {
+            Color(.systemBackground)
+            if let url = coverURL(player.track?.cover), !url.isFileURL {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .blur(radius: 60)
+                .opacity(0.45)
+                .clipped()
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private var heading: some View {
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(player.title ?? player.track?.name ?? "Nothing playing").font(.title3.bold())
+                Text(player.track?.artists ?? "").foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let track = player.track, !track.isStation {
+                let liked = session.isLiked(track)
+                Button(liked ? "Remove Like" : "Like", systemImage: liked ? "heart.fill" : "heart") {
+                    Task {
+                        do { try await session.like(track, !liked) } catch {
+                            player.notice = error.localizedDescription
+                        }
+                    }
+                }
+                .sensoryFeedback(.impact, trigger: liked)
+                Menu("More", systemImage: "ellipsis.circle") {
+                    TrackMenu(track: track, sheet: $sheet, open: open)
+                }
+            }
+        }
+        .labelStyle(.iconOnly)
+        .font(.title2)
     }
 
     private var transport: some View {
@@ -45,7 +95,7 @@ struct NowPlayingView: View {
             Button("Shuffle", systemImage: "shuffle") {
                 player.send("shuffle", ["on": !player.shuffle])
             }
-            .foregroundStyle(player.shuffle ? Color.accentColor : Color.secondary)
+            .foregroundStyle(player.shuffle ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             .accessibilityAddTraits(player.shuffle ? .isSelected : [])
             Spacer()
             Button("Previous", systemImage: "backward.fill") { player.previous() }.font(.title)
@@ -57,7 +107,7 @@ struct NowPlayingView: View {
             Button("Repeat", systemImage: player.repeating == "one" ? "repeat.1" : "repeat") {
                 player.cycleRepeat()
             }
-            .foregroundStyle(player.repeating == "off" ? Color.secondary : Color.accentColor)
+            .foregroundStyle(player.repeating == "off" ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
             .accessibilityValue(player.repeating)
         }
         .labelStyle(.iconOnly)
@@ -88,7 +138,7 @@ struct NowPlayingView: View {
         Button(name, systemImage: icon) {
             withAnimation { pane = pane == target ? .art : target }
         }
-        .foregroundStyle(pane == target ? Color.accentColor : Color.secondary)
+        .foregroundStyle(pane == target ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         .accessibilityAddTraits(pane == target ? .isSelected : [])
     }
 }
@@ -181,6 +231,7 @@ struct LyricsLines: View {
     @Environment(Player.self) private var player
     let sheet: LyricsSheet
     let current: Int?
+    @AppStorage("lyricsSize") private var size = 24.0
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -203,7 +254,7 @@ struct LyricsLines: View {
     private func line(_ index: Int) -> some View {
         let line = sheet.lines[index]
         return VStack(alignment: .leading, spacing: 2) {
-            Text(line.text.isEmpty ? "♪" : line.text).font(.title2.bold())
+            Text(line.text.isEmpty ? "♪" : line.text).font(.system(size: size, weight: .bold))
             if let romanized = line.romanized {
                 Text(romanized).font(.subheadline)
             }

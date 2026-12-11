@@ -37,7 +37,25 @@ fn cover(url: Option<&str>, edge: u32) -> Option<String> {
     THUMBNAILS
         .iter()
         .find_map(|sized| sized(url, edge))
+        .or_else(|| enlarged(url, edge))
         .or_else(|| Some(url.to_owned()))
+}
+
+/// A square Google cover at `edge` pixels, for one listed smaller than that.
+fn enlarged(url: &str, edge: u32) -> Option<String> {
+    let (base, options) = url.rsplit_once('=')?;
+    if !base.contains(".googleusercontent.com/") {
+        return None;
+    }
+    let (width, rest) = options.strip_prefix('w')?.split_once("-h")?;
+    let (height, rest) = rest.split_once('-').unwrap_or((rest, ""));
+    if width != height || width.parse::<u32>().ok()? >= edge {
+        return None;
+    }
+    Some(match rest.is_empty() {
+        true => format!("{base}=w{edge}-h{edge}"),
+        false => format!("{base}=w{edge}-h{edge}-{rest}"),
+    })
 }
 
 pub fn track(track: &Track) -> Value {

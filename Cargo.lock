@@ -4565,6 +4565,7 @@ dependencies = [
  "plex",
  "rquickjs-sys",
  "rustls",
+ "scrobble",
  "serde",
  "serde_json",
  "soundcloud",

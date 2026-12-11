@@ -4,12 +4,15 @@ import SwiftUI
 struct SonoraApp: App {
     @State private var player = Player()
     @State private var session = Session()
+    @State private var pins = Pins()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(player)
                 .environment(session)
+                .environment(pins)
+                .modifier(LooksModifier())
                 .task { await session.begin(player: player) }
         }
     }
@@ -29,24 +32,32 @@ extension EnvironmentValues {
 
 struct RootView: View {
     @State private var showingPlayer = false
+    @State private var tab = 0
+    /// A page the player asked for, which the tab in front opens.
+    @State private var wanted: Item?
 
     var body: some View {
-        TabView {
-            TabPage(showingPlayer: $showingPlayer) { HomeView() }
-                .tabItem { Label("Home", systemImage: "house") }
-            TabPage(showingPlayer: $showingPlayer) { SearchView() }
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }
-            TabPage(showingPlayer: $showingPlayer) { LibraryView() }
-                .tabItem { Label("Library", systemImage: "books.vertical") }
-            TabPage(showingPlayer: $showingPlayer) { SettingsView() }
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+        TabView(selection: $tab) {
+            page(0) { HomeView() }.tabItem { Label("Home", systemImage: "house") }
+            page(1) { SearchView() }.tabItem { Label("Search", systemImage: "magnifyingglass") }
+            page(2) { LibraryView() }.tabItem { Label("Library", systemImage: "books.vertical") }
+            page(3) { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }
         }
         .sheet(isPresented: $showingPlayer) {
-            NowPlayingView()
+            NowPlayingView { item in
+                showingPlayer = false
+                wanted = item
+            }
+                .modifier(LooksModifier())
                 .presentationDragIndicator(.visible)
                 .overlay(alignment: .top) { NoticeView() }
         }
         .overlay(alignment: .top) { NoticeView() }
+    }
+
+    private func page(_ index: Int, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        TabPage(showingPlayer: $showingPlayer, wanted: $wanted, inFront: tab == index, content: content)
+            .tag(index)
     }
 }
 
@@ -54,6 +65,8 @@ struct RootView: View {
 struct TabPage<Content: View>: View {
     @Environment(Player.self) private var player
     @Binding var showingPlayer: Bool
+    @Binding var wanted: Item?
+    let inFront: Bool
     @ViewBuilder let content: () -> Content
 
     @State private var path = NavigationPath()
@@ -65,6 +78,11 @@ struct TabPage<Content: View>: View {
                 .navigationDestination(for: LibraryList.self) { LibraryListView(list: $0) }
         }
         .environment(\.openItem) { path.append($0) }
+        .onChange(of: wanted) { _, item in
+            guard inFront, let item else { return }
+            path.append(item)
+            wanted = nil
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if player.track != nil {
                 MiniPlayer { showingPlayer = true }

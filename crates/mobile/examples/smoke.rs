@@ -22,7 +22,12 @@ fn main() -> anyhow::Result<()> {
             Some("position") if event["position"].as_f64() > Some(0.) => {
                 heard.fetch_add(1, Ordering::Relaxed);
             }
-            Some("player") => println!("player: {} {}", event["phase"], event["track"]["name"]),
+            Some("player") => println!(
+                "player: {} {}, {} to follow",
+                event["phase"],
+                event["track"]["name"],
+                event["upcoming"].as_array().map_or(0, Vec::len),
+            ),
             _ => println!("{event}"),
         }),
         std::env::temp_dir().join("sonora-smoke"),
@@ -45,7 +50,10 @@ fn main() -> anyhow::Result<()> {
     }
     let song = &found["tracks"][0];
     println!("first: {song}");
-    core.block("play", &json!({ "ids": [song["id"]], "index": 0 }))?;
+    core.block(
+        "play_related",
+        &json!({ "id": song["id"], "searched": true }),
+    )?;
     std::thread::sleep(Duration::from_secs(12));
     println!("position reports: {}", positions.load(Ordering::Relaxed));
     core.block("pause", &Value::Null)?;
@@ -56,6 +64,22 @@ fn main() -> anyhow::Result<()> {
         lyrics["source"],
         lyrics["synced"],
     );
+    println!(
+        "searched: {}",
+        core.block("searched", &Value::Null)?[0]["name"]
+    );
+    let id = json!({ "id": song["id"], "kind": "track" });
+    for detail in ["share", "song", "comments", "scrobblers", "top"] {
+        let shown = core.block(detail, &id).map(|it| it.to_string());
+        println!(
+            "{detail}: {:?}",
+            shown.map(|it| it.chars().take(300).collect::<String>())
+        );
+    }
+    let radio = json!({ "id": song["artistId"], "kind": "artist" });
+    println!("artist radio: {:?}", core.block("collection_radio", &radio));
+    std::thread::sleep(Duration::from_secs(6));
+    core.block("pause", &Value::Null)?;
     let album = core.block("album", &json!({ "id": song["albumId"] }));
     println!(
         "album: {:?}",
