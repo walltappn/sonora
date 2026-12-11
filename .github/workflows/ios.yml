@@ -57,14 +57,14 @@ jobs:
           if-no-files-found: error
 
   simulator:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
         run: |
           brew install xcodegen cmake
-          rustup target add aarch64-apple-ios-sim
+          rustup target add x86_64-apple-ios
       - uses: Swatinem/rust-cache@v2
         with:
           key: simulator
@@ -72,13 +72,13 @@ jobs:
       - name: Build the core
         run: |
           export LIBCLANG_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
-          bash ios/report.sh cargo build --release --locked -p mobile --target aarch64-apple-ios-sim
+          bash ios/report.sh cargo build --release --locked -p mobile --target x86_64-apple-ios
       - name: Build the app
         working-directory: ios
         run: |
           xcodegen
           bash report.sh xcodebuild -project Sonora.xcodeproj -scheme Sonora -configuration Debug \
-            -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+            -sdk iphonesimulator -arch x86_64 -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Launch it
         working-directory: ios
         run: bash report.sh bash -ex launch.sh

@@ -31,8 +31,8 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Bridge/sonora.h
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         LIBRARY_SEARCH_PATHS[sdk=iphoneos*]: $(SRCROOT)/../target/aarch64-apple-ios/release
-        LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: $(SRCROOT)/../target/aarch64-apple-ios-sim/release
-        ARCHS[sdk=iphonesimulator*]: arm64
+        LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: $(SRCROOT)/../target/x86_64-apple-ios/release
+        ARCHS[sdk=iphonesimulator*]: x86_64
         OTHER_LDFLAGS: [-lsonora_mobile, -lc++, -lresolv, -liconv]
     dependencies:
       - sdk: AudioToolbox.framework
