@@ -6,9 +6,14 @@ on:
   push:
     branches: [ios-app]
   workflow_dispatch:
+    inputs:
+      tries:
+        description: How many times in a row no Mac took the build
+        default: "0"
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -24,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15-intel, macos-15, macos-14, macos-26]
+        mac: [macos-15-intel, macos-15, macos-26]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     steps:
@@ -58,6 +63,26 @@ jobs:
           name: Sonora-${{ matrix.mac }}
           path: ios/Sonora.ipa
           if-no-files-found: error
+
+  # GitHub gives up on a job no Mac takes within 15 minutes, so ask again, for up to a day
+  again:
+    needs: ipa
+    if: always() && needs.ipa.result != 'success' && github.ref == 'refs/heads/ios-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TRIES: ${{ inputs.tries || '0' }}
+    steps:
+      - name: Ask again if no Mac took it
+        run: |
+          ended=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '[.jobs[] | select(.name | startswith("ipa")) | .conclusion]')
+          echo "builds: $ended"
+          # a build that ran and failed is for a person to look at
+          if grep -qE 'success|failure' <<< "$ended"; then exit 0; fi
+          if [ "$TRIES" -ge 96 ]; then echo "giving up after $TRIES tries"; exit 0; fi
+          gh workflow run ios.yml --repo "$GITHUB_REPOSITORY" --ref ios-app -f tries=$((TRIES + 1))
 
   simulator:
     if: github.event_name == 'workflow_dispatch'
