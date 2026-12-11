@@ -1,0 +1,40 @@
+[package]
+name = "mobile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "sonora_mobile"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+anyhow.workspace = true
+apple.workspace = true
+deezer.workspace = true
+dirs.workspace = true
+env_logger.workspace = true
+jellyfin.workspace = true
+local.workspace = true
+log.workspace = true
+logic.workspace = true
+lyric-sources.workspace = true
+music.workspace = true
+plex.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+soundcloud.workspace = true
+spotify.workspace = true
+storage.workspace = true
+subsonic.workspace = true
+tidal.workspace = true
+tokio.workspace = true
+youtube.workspace = true
+
+# rquickjs ships no ready-made iOS bindings, so it generates them.
+[target.'cfg(target_os = "ios")'.dependencies]
+rquickjs-sys = { version = "0.12", features = ["bindgen"] }
+
+[lints]
+workspace = true

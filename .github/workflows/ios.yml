@@ -1,0 +1,106 @@
+name: ios
+
+# Builds the iPhone app, unsigned: the listener's own tool signs it while installing.
+
+on:
+  push:
+    branches: [ios-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          brew install xcodegen cmake
+          rustup target add aarch64-apple-ios
+          xcodebuild -version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ipa
+          cache-on-failure: true
+      - name: Build the core
+        run: |
+          export LIBCLANG_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+          cargo build --release --locked -p mobile --target aarch64-apple-ios
+      - name: Build the app
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodegen
+          xcodebuild -project Sonora.xcodeproj -scheme Sonora -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            | grep -E '(error|warning: unre|BUILD|ld:|Undefined|referenced)' 
+      - name: Pack the app
+        working-directory: ios
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Sonora.app Payload/
+          zip -qry Sonora.ipa Payload
+          ls -lh Sonora.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonora-ipa
+          path: ios/Sonora.ipa
+          if-no-files-found: error
+
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          brew install xcodegen cmake
+          rustup target add aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: simulator
+          cache-on-failure: true
+      - name: Build the core
+        run: |
+          export LIBCLANG_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+          cargo build --release --locked -p mobile --target aarch64-apple-ios-sim
+      - name: Build the app
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodegen
+          xcodebuild -project Sonora.xcodeproj -scheme Sonora -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            | grep -E '(error|warning: unre|BUILD|ld:|Undefined|referenced)'
+      - name: Launch it
+        working-directory: ios
+        run: |
+          phone=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone 1[0-9][^(]*\([0-9A-F-]{36}' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" build/Build/Products/Debug-iphonesimulator/Sonora.app
+          xcrun simctl launch "$phone" org.sonorahq.ios
+          sleep 25
+          xcrun simctl io "$phone" screenshot launch.png
+          # still running, rather than crashed
+          xcrun simctl spawn "$phone" launchctl list | grep org.sonorahq.ios
+      - if: always()
+        run: cp -R ~/Library/Logs/DiagnosticReports ios/reports || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator
+          path: |
+            ios/launch.png
+            ios/reports
