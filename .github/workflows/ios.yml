@@ -42,8 +42,7 @@ jobs:
         run: |
           xcodegen
           bash report.sh xcodebuild -project Sonora.xcodeproj -scheme Sonora -configuration Release \
-            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
-            | grep -E '(error|warning: unre|BUILD|ld:|Undefined|referenced)' 
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Pack the app
         working-directory: ios
         run: |
@@ -79,8 +78,7 @@ jobs:
         run: |
           xcodegen
           bash report.sh xcodebuild -project Sonora.xcodeproj -scheme Sonora -configuration Debug \
-            -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
-            | grep -E '(error|warning: unre|BUILD|ld:|Undefined|referenced)'
+            -sdk iphonesimulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Launch it
         working-directory: ios
         run: bash report.sh bash -ex launch.sh
