@@ -30,10 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: |
-          brew install xcodegen cmake
-          rustup target add aarch64-apple-ios
-          xcodebuild -version
+        timeout-minutes: 8
+        run: bash ios/report.sh bash ios/tools.sh aarch64-apple-ios
       - uses: Swatinem/rust-cache@v2
         with:
           key: ipa-${{ matrix.mac }}
@@ -68,9 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: |
-          brew install xcodegen cmake
-          rustup target add x86_64-apple-ios
+        timeout-minutes: 8
+        run: bash ios/report.sh bash ios/tools.sh x86_64-apple-ios
       - uses: Swatinem/rust-cache@v2
         with:
           key: simulator
