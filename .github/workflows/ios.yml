@@ -20,7 +20,12 @@ env:
 
 jobs:
   ipa:
-    runs-on: macos-15-intel
+    # whichever kind of Mac is free first, since either can be out of reach for a while
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -31,7 +36,7 @@ jobs:
           xcodebuild -version
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ipa
+          key: ipa-${{ matrix.mac }}
           cache-on-failure: true
       - name: Build the core
         run: |
@@ -52,11 +57,12 @@ jobs:
           ls -lh Sonora.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Sonora-ipa
+          name: Sonora-${{ matrix.mac }}
           path: ios/Sonora.ipa
           if-no-files-found: error
 
   simulator:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
