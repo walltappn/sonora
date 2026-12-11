@@ -307,6 +307,9 @@ impl Core {
             }
             "save" => {
                 let (id, saved) = (text(args, "id")?, args["saved"] == true);
+                if self.guest() && !ItemId::read(id).is_local() {
+                    return self.guest_save(text(args, "kind")?, id, saved);
+                }
                 let api = self.api(id)?;
                 match (text(args, "kind")?, saved) {
                     ("track", _) => api.set_track_saved(id, saved).await?,
@@ -503,6 +506,43 @@ impl Core {
     }
 
     /// Who knows about `id`: the listener's files or the signed-in provider.
+    /// Whether the service is played without an account, so it keeps no library.
+    pub fn guest(&self) -> bool {
+        lock(&self.session)
+            .as_ref()
+            .is_some_and(|active| !active.session.authenticated)
+    }
+
+    /// Likes or unlikes a song on this phone, for a listener without an account.
+    fn guest_save(&self, kind: &str, id: &str, saved: bool) -> Result<Value> {
+        anyhow::ensure!(
+            kind == "track",
+            "sign in to keep a {kind} in your library, or pin it to keep it here"
+        );
+        let track = match saved {
+            true => Some(self.track(id)?),
+            false => None,
+        };
+        self.change(|settings| {
+            let liked = &mut settings.guest_liked;
+            liked.retain(|kept| kept.id.as_ref().is_none_or(|kept| *kept != *id));
+            if let Some(track) = track {
+                liked.insert(0, track);
+            }
+        });
+        Ok(Value::Null)
+    }
+
+    /// The library of a listener without an account: what was liked and heard on this phone.
+    fn guest_library(&self, kind: &str) -> Result<Value> {
+        let tracks = match kind {
+            "liked" | "tracks" => lock(&self.settings).guest_liked.clone(),
+            "recent" => lock(&self.history).recent(),
+            _ => bail!("sign in to see your {kind}, or pin them to keep them here"),
+        };
+        Ok(self.out(&tracks))
+    }
+
     pub fn api(&self, id: &str) -> Result<Arc<dyn MusicApi>> {
         match ItemId::read(id).is_local() {
             true => self.local_api(),
@@ -734,7 +774,7 @@ impl Core {
     }
 
     /// The front page. A provider may send it in stretches, which are all gathered first.
-    async fn home(&self) -> Result<Value> {
+    pub(crate) async fn home(&self) -> Result<Value> {
         let mut pages = self.streaming()?.session.api.home_paged().await?;
         let mut all = Vec::new();
         while let Some(page) = pages.recv().await {
@@ -779,6 +819,9 @@ impl Core {
     }
 
     async fn library(&self, kind: &str, local: bool) -> Result<Value> {
+        if !local && self.guest() {
+            return self.guest_library(kind);
+        }
         let session = match local {
             true => lock(&self.files).clone(),
             false => Some(self.streaming()?.session),

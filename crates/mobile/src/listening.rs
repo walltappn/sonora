@@ -123,8 +123,10 @@ pub struct Listen {
     pub uid: String,
     pub track: Track,
     pub started: SystemTime,
-    /// Whether it has already counted.
+    /// Whether it has already counted as a play for the services.
     pub counted: bool,
+    /// Whether it is already in the history.
+    pub noted: bool,
     listened: Duration,
     since: Option<Instant>,
 }
@@ -136,6 +138,7 @@ impl Listen {
             track,
             started: SystemTime::now(),
             counted: false,
+            noted: false,
             listened: Duration::ZERO,
             since: None,
         }

@@ -32,11 +32,11 @@ struct SettingsView: View {
                 if session.account?.skips == true {
                     Toggle("Skip non-music parts", isOn: bind(\.sponsorblock, "sponsorblock"))
                 }
-                NavigationLink("Equalizer") { EqualizerView() }
+                NavigationLink("Equalizer") { EqualizerView().modifier(MiniPlayerRoom()) }
             }
             LooksSettings()
             Section("Listening") {
-                NavigationLink("Scrobbling") { ScrobblingView() }
+                NavigationLink("Scrobbling") { ScrobblingView().modifier(MiniPlayerRoom()) }
                 Button("Clear Listening History", role: .destructive) { clearing = true }
             }
             Section {

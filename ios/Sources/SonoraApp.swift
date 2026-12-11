@@ -74,8 +74,13 @@ struct TabPage<Content: View>: View {
     var body: some View {
         NavigationStack(path: $path) {
             content()
-                .navigationDestination(for: Item.self) { ItemPage(item: $0) }
-                .navigationDestination(for: LibraryList.self) { LibraryListView(list: $0) }
+                .modifier(MiniPlayerRoom())
+                .navigationDestination(for: Item.self) {
+                    ItemPage(item: $0).modifier(MiniPlayerRoom())
+                }
+                .navigationDestination(for: LibraryList.self) {
+                    LibraryListView(list: $0).modifier(MiniPlayerRoom())
+                }
         }
         .environment(\.openItem) { path.append($0) }
         .onChange(of: wanted) { _, item in
@@ -83,9 +88,24 @@ struct TabPage<Content: View>: View {
             path.append(item)
             wanted = nil
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // drawn over the pages, which each leave room for it, since a list inside the stack does
+        // not always see an inset set on the stack and lets its last rows slip under the player
+        .overlay(alignment: .bottom) {
             if player.track != nil {
                 MiniPlayer { showingPlayer = true }
+            }
+        }
+    }
+}
+
+/// Room at the bottom of a page for the mini player, so nothing ends up under it.
+struct MiniPlayerRoom: ViewModifier {
+    @Environment(Player.self) private var player
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if player.track != nil {
+                Color.clear.frame(height: MiniPlayer.height)
             }
         }
     }
@@ -113,6 +133,9 @@ struct NoticeView: View {
 }
 
 struct MiniPlayer: View {
+    /// The cover, its padding and the gap below.
+    static let height: CGFloat = 44 + 8 * 2 + 6
+
     @Environment(Player.self) private var player
     let open: () -> Void
 

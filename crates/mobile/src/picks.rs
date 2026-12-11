@@ -20,6 +20,13 @@ const SUGGESTED_SONGS: usize = 4;
 const SUGGESTED_ARTISTS: usize = 4;
 /// How many songs heard here seed the recommendations.
 const SEEDS: usize = 3;
+/// How many different songs have to be heard before the home page is made from them.
+const NEW_LISTENER: usize = 3;
+/// How many of the artists heard the most are shown, and how many of them get shelves of their own.
+const TOP_ARTISTS: usize = 8;
+const ARTIST_PAGES: usize = 2;
+/// How many of the service's own shelves follow the ones made from what was heard.
+const SERVICE_SHELVES: usize = 4;
 
 /// A radio as the home page lists it: what it grows from, and how to show it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -55,7 +62,7 @@ impl Core {
     pub async fn picks(self: &Arc<Self>, method: &str, args: &Value) -> Option<Result<Value>> {
         Some(match method {
             "start_radio" => self.start_radio(args).await,
-            "for_you" => self.for_you().await,
+            "home_page" => self.home_page().await,
             _ => return None,
         })
     }
@@ -91,9 +98,9 @@ impl Core {
         Ok(Value::Null)
     }
 
-    /// Shelves of what was heard here on the signed-in service: songs like it, what was heard
-    /// last, the radios started lately and radios of the songs and artists heard the most.
-    async fn for_you(self: &Arc<Self>) -> Result<Value> {
+    /// The home page. A listener new to the service sees the service's own picks; once a few
+    /// songs were heard here, the page is made from them, and the service's picks follow.
+    async fn home_page(self: &Arc<Self>) -> Result<Value> {
         let slug = self.streaming()?.provider.slug().to_owned();
         let heard: Vec<Track> = {
             let history = lock(&self.history);
@@ -104,43 +111,177 @@ impl Core {
                 .map(|heard| heard.track.clone())
                 .collect()
         };
-        let mut shelves = Vec::new();
-
         let recent = once_each(heard.iter());
-        let liked = most_heard(&heard);
-        let seeds: Vec<_> = once_each(recent.iter().take(1).chain(liked.iter()))
+        let mut shelves = match recent.len() < NEW_LISTENER {
+            true => self.starting_out(&recent, &slug),
+            false => self.made_for(&heard, &recent, &slug).await,
+        };
+        let theirs = match self.home().await {
+            Ok(Value::Array(theirs)) => theirs,
+            Ok(_) => Vec::new(),
+            // what was heard here is still worth showing
+            Err(error) if !shelves.is_empty() => {
+                log::warn!("home: the service's picks did not come: {error:#}");
+                Vec::new()
+            }
+            Err(error) => return Err(error),
+        };
+        let kept = match recent.len() < NEW_LISTENER {
+            true => theirs.len(),
+            false => SERVICE_SHELVES,
+        };
+        shelves.extend(theirs.into_iter().take(kept));
+        shelves.retain(|shelf| shelf["items"].as_array().is_some_and(|it| !it.is_empty()));
+        Ok(Value::Array(shelves))
+    }
+
+    /// What the page opens with for a listener who has barely started: what little they heard.
+    fn starting_out(&self, recent: &[Track], slug: &str) -> Vec<Value> {
+        vec![
+            self.songs("Recently Played", recent),
+            self.started_radios(slug).0,
+        ]
+    }
+
+    /// Shelves made from what was heard: songs like the last one and the favourite ones, the
+    /// artists heard the most and more of theirs, and radios.
+    async fn made_for(
+        self: &Arc<Self>,
+        heard: &[Track],
+        recent: &[Track],
+        slug: &str,
+    ) -> Vec<Value> {
+        let liked = most_heard(heard);
+        let last = recent.first().cloned();
+        let seeds: Vec<_> = once_each(last.iter().chain(liked.iter()))
             .into_iter()
             .take(SEEDS)
             .collect();
-        let found = futures::future::join_all(seeds.iter().map(|seed| async move {
-            let id = seed.id.as_ref().and_then(TrackId::provider)?;
-            self.similar(id).await.ok()
-        }))
+        let artists: Vec<_> = artists_heard(heard, slug)
+            .into_iter()
+            .take(TOP_ARTISTS)
+            .collect();
+        let api = match self.streaming() {
+            Ok(active) => active.session.api.clone(),
+            Err(_) => return Vec::new(),
+        };
+        let (found, pages) = futures::future::join(
+            futures::future::join_all(seeds.iter().map(|seed| async move {
+                let id = seed.id.as_ref().and_then(TrackId::provider)?;
+                self.similar(id).await.ok()
+            })),
+            futures::future::join_all(artists.iter().take(ARTIST_PAGES).map(|artist| {
+                let api = api.clone();
+                async move { api.artist(&artist.id).await.ok() }
+            })),
+        )
         .await;
         let known: HashSet<_> = heard.iter().filter_map(|track| track.id.clone()).collect();
-        let mut lanes: Vec<_> = found.into_iter().flatten().map(Vec::into_iter).collect();
-        let mut fresh = Vec::new();
+        let fresh = |tracks: &[Track]| -> Vec<Track> {
+            tracks
+                .iter()
+                .filter(|track| track.playable)
+                .filter(|track| track.id.as_ref().is_some_and(|id| !known.contains(id)))
+                .cloned()
+                .collect()
+        };
+        let mut lanes: Vec<Vec<Track>> = found
+            .into_iter()
+            .map(|it| fresh(&it.unwrap_or_default()))
+            .collect();
+        let mut shelves = Vec::new();
+
+        // the last song gets a shelf of its own, and gives the rest less of the same
         let mut taken = HashSet::new();
-        // deals the radios out in turn, so each seed has its say near the top
-        while fresh.len() < SHELF && !lanes.is_empty() {
+        if let (Some(last), Some(first)) = (&last, lanes.first_mut())
+            && !first.is_empty()
+        {
+            let own: Vec<_> = first.drain(..first.len().min(SHELF)).collect();
+            taken.extend(own.iter().filter_map(|track| track.id.clone()));
+            shelves.push(self.songs(&format!("Because You Listened to {}", last.name), &own));
+        }
+        let mut mixed = Vec::new();
+        let mut lanes: Vec<_> = lanes.into_iter().map(Vec::into_iter).collect();
+        // deals the lanes out in turn, so each seed has its say near the top
+        while mixed.len() < SHELF && !lanes.is_empty() {
             lanes.retain_mut(|lane| match lane.next() {
                 Some(track) => {
-                    let id = track.id.clone();
-                    if track.playable
-                        && id.as_ref().is_some_and(|id| !known.contains(id))
-                        && taken.insert(id)
-                    {
-                        fresh.push(track);
+                    if track.id.clone().is_some_and(|id| taken.insert(id)) {
+                        mixed.push(track);
                     }
                     true
                 }
                 None => false,
             });
         }
-        fresh.truncate(SHELF);
-        shelves.push(self.songs("Recommended for You", &fresh));
+        mixed.truncate(SHELF);
+        shelves.insert(0, self.songs("Recommended for You", &mixed));
         shelves.push(self.songs("Recently Played", &recent[..recent.len().min(SHELF)]));
 
+        let items: Vec<_> = artists
+            .iter()
+            .enumerate()
+            .map(|(at, artist)| {
+                let page = pages.get(at).and_then(Option::as_ref);
+                GenreItem::Artist(music::SavedArtist {
+                    id: music::ItemId::read(&artist.id),
+                    name: artist.name.clone(),
+                    cover: page
+                        .and_then(|page| page.cover_large.clone())
+                        .or_else(|| artist.cover.clone()),
+                    ..music::SavedArtist::default()
+                })
+            })
+            .collect();
+        shelves.push(wire::section("Your Top Artists", &items));
+
+        // the artists heard the most, each with more of theirs
+        for (artist, page) in artists.iter().zip(&pages) {
+            let Some(page) = page else {
+                continue;
+            };
+            let songs = fresh(&page.top_tracks);
+            if !songs.is_empty() {
+                shelves.push(self.songs(&format!("More from {}", artist.name), &songs));
+            }
+            let albums: Vec<_> = page.albums.iter().cloned().map(GenreItem::Album).collect();
+            if !albums.is_empty() {
+                shelves.push(wire::section(&format!("{} Albums", artist.name), &albums));
+            }
+        }
+
+        let (yours, started) = self.started_radios(slug);
+        shelves.push(yours);
+        let mut suggested: Vec<Radio> = liked
+            .iter()
+            .chain(recent.iter())
+            .take(SUGGESTED_SONGS)
+            .filter_map(|track| {
+                Some(Radio {
+                    kind: "track".to_owned(),
+                    id: track.id.as_ref()?.to_string(),
+                    name: track.name.clone(),
+                    cover: track.cover.as_deref().map(str::to_owned),
+                    provider: slug.to_owned(),
+                    track: Some(track.clone()),
+                })
+            })
+            .collect();
+        suggested.extend(artists.iter().take(SUGGESTED_ARTISTS).cloned());
+        suggested.retain(|radio| !started.contains(&(radio.kind.clone(), radio.id.clone())));
+        let items: Vec<_> = suggested
+            .iter()
+            .map(|radio| match radio.kind.as_str() {
+                "artist" => radio.item("Like this artist"),
+                _ => radio.item("Like this song"),
+            })
+            .collect();
+        shelves.push(json!({ "title": "Radios for You", "items": items }));
+        shelves
+    }
+
+    /// The shelf of radios started lately on this service, and which they are.
+    fn started_radios(&self, slug: &str) -> (Value, HashSet<(String, String)>) {
         let started: Vec<_> = lock(&self.settings)
             .radios
             .iter()
@@ -156,43 +297,11 @@ impl Core {
             .iter()
             .map(|radio| radio.item("Played lately"))
             .collect();
-        shelves.push(json!({ "title": "Your Radios", "items": items }));
-
-        let started: HashSet<_> = started
+        let which = started
             .iter()
             .map(|it| (it.kind.clone(), it.id.clone()))
             .collect();
-        let mut suggested: Vec<Radio> = liked
-            .iter()
-            .take(SUGGESTED_SONGS)
-            .filter_map(|track| {
-                Some(Radio {
-                    kind: "track".to_owned(),
-                    id: track.id.as_ref()?.to_string(),
-                    name: track.name.clone(),
-                    cover: track.cover.as_deref().map(str::to_owned),
-                    provider: slug.clone(),
-                    track: Some(track.clone()),
-                })
-            })
-            .collect();
-        suggested.extend(
-            artists_heard(&heard, &slug)
-                .into_iter()
-                .take(SUGGESTED_ARTISTS),
-        );
-        suggested.retain(|radio| !started.contains(&(radio.kind.clone(), radio.id.clone())));
-        let items: Vec<_> = suggested
-            .iter()
-            .map(|radio| match radio.kind.as_str() {
-                "artist" => radio.item("Like this artist"),
-                _ => radio.item("Like this song"),
-            })
-            .collect();
-        shelves.push(json!({ "title": "Radios for You", "items": items }));
-
-        shelves.retain(|shelf| shelf["items"].as_array().is_some_and(|it| !it.is_empty()));
-        Ok(Value::Array(shelves))
+        (json!({ "title": "Your Radios", "items": items }), which)
     }
 
     /// A shelf of songs, which the app can then play by id.

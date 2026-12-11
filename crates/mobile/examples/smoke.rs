@@ -95,17 +95,25 @@ fn main() -> anyhow::Result<()> {
     );
     let artist = core.block("artist", &json!({ "id": song["artistId"] }));
     println!("artist: {:?}", artist.map(|it| it["name"].clone()));
-    let song_radio = json!({ "kind": "track", "id": song["id"], "name": song["name"] });
-    println!("song radio: {:?}", core.block("start_radio", &song_radio));
-    std::thread::sleep(Duration::from_secs(3));
     let artist_radio = json!({ "kind": "artist", "id": song["artistId"], "name": "artist" });
     println!("artist radio: {:?}", core.block("start_radio", &artist_radio));
-    // half a song has to play for the shelves made from history to fill
-    std::thread::sleep(Duration::from_secs(3));
+    // three songs heard for half a minute each turn the home page into one made from them
+    for _ in 0..3 {
+        std::thread::sleep(Duration::from_secs(33));
+        core.block("next", &Value::Null)?;
+    }
     core.block("pause", &Value::Null)?;
-    for shelf in core.block("for_you", &Value::Null)?.as_array().into_iter().flatten() {
+    let liked = json!({ "kind": "track", "id": song["id"], "saved": true });
+    println!("guest like: {:?}", core.block("save", &liked));
+    println!("liked ids: {}", core.block("liked_ids", &Value::Null)?);
+    for kind in ["tracks", "recent", "albums"] {
+        let shown = core.block("library", &json!({ "kind": kind, "local": false }));
+        let shown = shown.map(|it| it.as_array().map_or(0, Vec::len));
+        println!("library {kind}: {shown:?}");
+    }
+    for shelf in core.block("home_page", &Value::Null)?.as_array().into_iter().flatten() {
         let items = shelf["items"].as_array().map_or(&[][..], Vec::as_slice);
-        let names: Vec<_> = items.iter().take(4).map(|it| it["name"].to_string()).collect();
+        let names: Vec<_> = items.iter().take(3).map(|it| it["name"].to_string()).collect();
         println!("shelf {} ({}): {}", shelf["title"], items.len(), names.join(", "));
     }
     anyhow::ensure!(positions.load(Ordering::Relaxed) > 3, "no audio came out");

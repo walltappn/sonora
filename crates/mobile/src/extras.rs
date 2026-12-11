@@ -49,6 +49,9 @@ fn service(id: &str) -> Result<Arc<dyn Service>> {
         .context("there is no such scrobbling service")
 }
 
+/// How long a song plays before the history shows it.
+const NOTED_AFTER: Duration = Duration::from_secs(30);
+
 impl Core {
     /// The requests this part of the core answers, or `None` for one it does not know.
     pub fn extra<'a>(
@@ -255,20 +258,28 @@ impl Core {
         };
         let heard = listen.tick(playing);
         let play = listen.play();
-        if listen.counted || !play.earned(heard, Threshold::default()) {
+        let earned = play.earned(heard, Threshold::default());
+        let at = listen.started;
+        // the history shows a song once it has had a fair hearing, well before it counts as a
+        // play for the services
+        if !listen.noted && (heard >= NOTED_AFTER || earned) {
+            listen.noted = true;
+            let slug = match listen.track.id.as_ref().is_some_and(TrackId::plays_locally) {
+                true => None,
+                false => lock(&self.session)
+                    .as_ref()
+                    .map(|active| active.provider.slug().to_owned()),
+            };
+            let mut history = lock(&self.history);
+            history.add(listen.track.clone(), at, slug);
+            history.save();
+        }
+        if listen.counted || !earned {
             return;
         }
         listen.counted = true;
-        let at = listen.started;
-        let slug = match listen.track.id.as_ref().is_some_and(TrackId::plays_locally) {
-            true => None,
-            false => lock(&self.session)
-                .as_ref()
-                .map(|active| active.provider.slug().to_owned()),
-        };
         {
             let mut history = lock(&self.history);
-            history.add(listen.track.clone(), at, slug);
             for service in services() {
                 if scrobble::load(service.id()).linked() {
                     history.wait(service.id(), play.clone());
@@ -418,6 +429,13 @@ impl Core {
     // Details
 
     async fn liked_ids(&self) -> Result<Value> {
+        if self.guest() {
+            let liked = lock(&self.settings).guest_liked.clone();
+            let ids = liked
+                .iter()
+                .filter_map(|track| Some(track.id.as_ref()?.to_string()));
+            return Ok(json!(ids.collect::<Vec<_>>()));
+        }
         let mut pages = self.streaming()?.session.api.saved_tracks_paged().await?;
         let mut ids = Vec::new();
         while let Some(page) = pages.recv().await {

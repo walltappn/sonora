@@ -20,12 +20,23 @@ struct LibraryView: View {
                 }
             }
             if let account = session.account {
-                Section(account.name) {
-                    row("Playlists", "music.note.list", "playlists")
-                    row("Songs", "heart", "tracks")
-                    row("Albums", "square.stack", "albums")
-                    row("Artists", "music.mic", "artists")
-                    row("Recently Played", "clock", "recent")
+                if account.authenticated {
+                    Section(account.name) {
+                        row("Playlists", "music.note.list", "playlists")
+                        row("Songs", "heart", "tracks")
+                        row("Albums", "square.stack", "albums")
+                        row("Artists", "music.mic", "artists")
+                        row("Recently Played", "clock", "recent")
+                    }
+                } else {
+                    Section {
+                        row("Liked Songs", "heart", "tracks")
+                        row("Recently Played", "clock", "recent")
+                    } header: {
+                        Text(account.name)
+                    } footer: {
+                        Text("You're listening as a guest, so likes stay on this iPhone. Sign in to see your playlists, albums and artists, or pin anything to keep it here.")
+                    }
                 }
             }
             Section("On This iPhone") {
@@ -43,7 +54,7 @@ struct LibraryView: View {
             }
             Section("Radio") {
                 NavigationLink {
-                    StationsView()
+                    StationsView().modifier(MiniPlayerRoom())
                 } label: {
                     Label("Stations", systemImage: "radio")
                 }
@@ -103,6 +114,10 @@ struct LibraryListView: View {
     @Environment(Session.self) private var session
     let list: LibraryList
 
+    /// Bumped to load the list again, when it is opened again or pulled down.
+    @State private var reloads = 0
+    @State private var appeared = false
+
     private var kind: String { list.kind }
     private var local: Bool { list.local }
     private var ofTracks: Bool { ["tracks", "liked", "recent", "downloads", "history", "top"].contains(kind) }
@@ -110,7 +125,7 @@ struct LibraryListView: View {
     var body: some View {
         Group {
             if ofTracks {
-                Loaded(id: session.library) {
+                Loaded(id: "\(session.library)-\(reloads)") {
                     if ["downloads", "history", "top"].contains(kind) {
                         return try await Core.shared.call(kind, as: [Track].self)
                     }
@@ -119,6 +134,7 @@ struct LibraryListView: View {
                 } content: { tracks in
                     TrackList(tracks: tracks)
                         .overlay { if tracks.isEmpty { empty } }
+                        .refreshable { reloads += 1 }
                 }
             } else {
                 Loaded(id: session.library) {
@@ -131,6 +147,11 @@ struct LibraryListView: View {
             }
         }
         .navigationTitle(list.title)
+        // what was heard changes under a list of songs while it is away
+        .onAppear {
+            if ofTracks && appeared { reloads += 1 }
+            appeared = true
+        }
     }
 
     private var empty: some View {

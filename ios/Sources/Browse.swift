@@ -2,18 +2,29 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(Session.self) private var session
+    @State private var reloads = 0
+    @State private var loaded: Date?
+
+    private func reload() {
+        reloads += 1
+        loaded = .now
+    }
 
     var body: some View {
         Group {
             if let account = session.account {
-                Loaded(id: account.slug) {
-                    // what was heard here comes first, and the service's own picks after it
-                    let mine = (try? await Core.shared.call("for_you", as: [Shelf].self)) ?? []
-                    return mine + (try await Core.shared.call("home", as: [Shelf].self))
+                Loaded(id: "\(account.slug)-\(reloads)") {
+                    try await Core.shared.call("home_page", as: [Shelf].self)
                 } content: { shelves in
                     Shelves(shelves: shelves)
+                        .refreshable { reload() }
                 }
                 .id(account.slug)
+                .onAppear {
+                    // what was heard meanwhile changes the page, though not every time it is seen
+                    if let loaded, Date.now.timeIntervalSince(loaded) > 120 { reload() }
+                    if loaded == nil { loaded = .now }
+                }
             } else if session.restoring {
                 ProgressView()
             } else {
