@@ -116,6 +116,10 @@ struct SearchView: View {
             }
         }
         .listStyle(.plain)
+        // a search whose results were left for a page is worth remembering
+        .onDisappear {
+            if let results, !results.isEmpty { terms.add(query) }
+        }
         .overlay {
             if let problem {
                 ContentUnavailableView(
@@ -147,8 +151,9 @@ struct SearchView: View {
         if !items.isEmpty {
             Section(title) {
                 ForEach(items.indices, id: \.self) { index in
+                    // no tap gesture on top of the link: it would take taps on the name and
+                    // picture away from the link, leaving only the empty part of the row working
                     ItemRow(item: items[index])
-                        .simultaneousGesture(TapGesture().onEnded { terms.add(query) })
                 }
             }
         }
@@ -217,6 +222,7 @@ struct GenreGrid: View {
                         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                         .padding(.horizontal)
                         .background(.quaternary, in: .rect(cornerRadius: 12))
+                        .contentShape(.rect(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
             }

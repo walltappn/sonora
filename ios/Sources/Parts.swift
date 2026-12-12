@@ -195,7 +195,9 @@ struct ItemCard: View {
             }
         }
         .lineLimit(1)
-        .frame(width: 150)
+        .frame(width: 150, alignment: item.kind == "artist" ? .center : .leading)
+        // the whole card takes the tap, gaps included
+        .contentShape(.rect)
     }
 }
 
@@ -253,7 +255,11 @@ struct ItemRow: View {
                     }
                 }
                 .lineLimit(1)
+                Spacer(minLength: 0)
             }
+            // the whole row takes the tap, from the picture to the arrow
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
     }
 }

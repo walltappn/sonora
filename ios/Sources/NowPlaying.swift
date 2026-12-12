@@ -69,7 +69,10 @@ struct NowPlayingView: View {
                 Text(player.title ?? player.track?.name ?? "Nothing playing").font(.title3.bold())
                 if let track = player.track, !track.isStation, let artist = track.artistItem {
                     Button { open(artist) } label: {
-                        Text(track.artists).foregroundStyle(.secondary)
+                        Text(track.artists)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens the artist's page")
