@@ -157,7 +157,6 @@ struct PlaylistPicker: View {
 /// One thing on a shelf: a song plays, anything else opens.
 struct ItemCard: View {
     @Environment(Player.self) private var player
-    @Environment(\.openItem) private var openItem
     let item: Item
 
     var body: some View {
@@ -182,9 +181,7 @@ struct ItemCard: View {
             }
             .buttonStyle(.plain)
         } else {
-            // a button rather than a link: links in a shelf that sits in a list row, as on an
-            // artist's page, do not each open their own page
-            Button { openItem(item) } label: { card }.buttonStyle(.plain)
+            NavigationLink(value: item) { card }.buttonStyle(.plain)
         }
     }
 
