@@ -1,271 +1,97 @@
 <div align="center">
 
-<img src="./.github/readme-icon.svg" alt="" width="60" height="60">
+<img src="./ios/art/icon.png" alt="" width="96" height="96">
 
-<h1>Sonora</h1>
+<h1>Driftwave</h1>
 
-<p align="center">
-  <a href="https://sonorahq.org/changelog">Changelog</a>
-  ·
-  <a href="https://sonorahq.org/docs">Docs</a>
-  ·
-  <a href="https://sonorahq.org/docs/roadmap">Roadmap</a>
-  ·
-  <a href="https://sonorahq.org/faq">FAQ</a>
-</p>
+### Sonora, ported to the iPhone
 
-[![Build](https://img.shields.io/github/actions/workflow/status/sonorahq/sonora/release.yml?style=flat-square&label=build)](https://github.com/sonorahq/sonora/actions/workflows/release.yml)
-[![License](https://img.shields.io/github/license/sonorahq/sonora?style=flat-square&label=license&cacheSeconds=3600)](./COPYING)
-![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonora-stats.nolight.dev%2Fcount&query=%24.count&label=Installs&color=blue&style=flat-square)
-\
-[![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/a8N8Tx23rV)
-[![Matrix](https://img.shields.io/badge/Matrix-000000?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#sonora:nolight.dev)
-[![Support us](https://img.shields.io/badge/Support_us-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/R5A72AGYNZ)
+A native SwiftUI iPhone app built on the Rust core of [Sonora](https://github.com/sonorahq/sonora),
+the open-source desktop music client. Stream from your services, play your own files, and let
+radios keep the music going.
 
-### A native, familiar music streaming client
-
-Stream from your favorite services and play local files — all in one **native** app.
 </div>
 
-<div align="center">
-    <table>
-      <tr>
-        <td colspan="2">
-          <img width="1660" height="1030" alt="Fullscreen lyrics of The Emptiness Machine" src="./.github/screenshots/now-playing.png" />
-        </td>
-      </tr>
-      <tr>
-        <td width="50%">
-          <img width="1660" height="1030" alt="The Eternal Blue album with the queue open" src="./.github/screenshots/album.png" />
-        </td>
-        <td width="50%">
-          <img width="1660" height="1030" alt="The Kinokoteikoku artist page with romanized lyrics" src="./.github/screenshots/artist.png" />
-        </td>
-      </tr>
-    </table>
-</div>
-<div align="center">
-    <sub>
-      Adaptive themes are optional. Everything is (or will be) customizable.
-    </sub>
-</div>
+> [!NOTE]
+> Driftwave is not on the App Store. You install it yourself with **sideloading**, using a free
+> Apple ID and a computer. The steps are below.
 
-> [!IMPORTANT]
-> **Sonora is not a piracy tool.**
->
-> Sonora is not a platform for obtaining or sharing copyrighted material. We will not implement any functions that can be used to export decrypted streams, DRM licenses, content keys, or to convert protected streams into media files.
->
-> Sonora is not designed to circumvent subscriptions or other restrictions put in place by music streaming platforms. If the service demands that you have a valid subscription in order to play back their tracks, so will Sonora.
->
-> Features aimed at ripping, downloading, distributing, or gaining access to protected streaming content are out of scope for the project.
+## Features
 
-## Installation
+- **Streaming services:** YouTube Music (works as a guest, no account needed), plus Sonora's other
+  services and your own Jellyfin, Plex or Subsonic server.
+- **Search that gets it right:** artists, songs, albums and playlists, most relevant first, with
+  recent searches. Tapping a song plays it with similar songs after it.
+- **Radios that keep going:** start a radio from any song, artist or album.
+- **A home page made for you:** recommendations, "Because You Listened to…", your top artists and
+  your radios, built from what you play. New listeners get the service's own picks.
+- **Library:** liked songs and recently played (kept on the phone for guests), pins, downloads,
+  and music imported from the Files app.
+- **Now Playing:** synced lyrics, queue, equalizer, scrobbling, and Lock Screen, Control Center
+  and CarPlay Now Playing controls.
 
-### macOS
+## Install on your iPhone
 
-Install with [Brew](https://brew.sh/):
+You need a Windows PC or a Mac, a USB cable, and an Apple ID. A free Apple ID works.
 
-```sh
-brew install --cask nolight132/tap/sonora
-```
+### 1. Get the app file
 
-Or install the [disk image](https://github.com/sonorahq/sonora/releases/latest), which updates itself.
+1. Open the [iOS build page](https://github.com/walltappn/driftwave/actions/workflows/ios.yml)
+   and pick the newest run with a green check.
+2. Under **Artifacts**, download **Driftwave-macos-…** (any of them, not "simulator"). GitHub asks
+   you to sign in first; a free account is enough.
+3. Unzip it into a new, empty folder. Inside is `Driftwave.ipa`.
 
-### Linux
+Or build it yourself on a Mac: see [ios/BUILD-ON-A-MAC.md](./ios/BUILD-ON-A-MAC.md).
 
-#### Arch
+### 2. Set up Sideloadly
 
-Install from the AUR with your AUR helper of choice:
+1. Install [Sideloadly](https://sideloadly.io/) and open it.
+2. **Windows only:** also install iTunes and iCloud, the versions from Apple's website, not the
+   Microsoft Store ones. [Sideloadly's page](https://sideloadly.io/) links to both.
+3. Plug in your iPhone, unlock it, and tap **Trust** if it asks.
 
-```sh
-yay -S sonora-bin
-```
+### 3. Install
 
-Or:
+1. Drag `Driftwave.ipa` into Sideloadly.
+2. Type your Apple ID email and click **Start**. Sign in with your Apple ID password and
+   two-factor code when Sideloadly asks. They go to Apple only.
+3. Wait until Sideloadly says **Done**.
 
-```sh
-yay -S sonora
-```
+### 4. Allow it on the iPhone
 
-#### Flatpak
+1. **Settings → General → VPN & Device Management**, tap your Apple ID under Developer App, then
+   **Trust**.
+2. On iOS 16 or later, turn on **Settings → Privacy & Security → Developer Mode** and let the
+   phone restart.
+3. Open Driftwave.
 
-```sh
-flatpak install --user https://sonorahq.github.io/sonora/sonora.flatpakref
-```
+### Keeping it working
 
-#### Snap
+- With a free Apple ID, the app stops opening after **7 days** until it's installed again.
+- To have Sideloadly renew it on its own, turn on Wi-Fi syncing for the iPhone in iTunes (or
+  Finder on a Mac) and leave Sideloadly's automatic refresh on. The computer has to be on, and
+  on the same Wi-Fi as the phone, at least every few days.
+- **Updating:** install a new `Driftwave.ipa` over the old one with the same Apple ID. Don't delete
+  the app first, or your likes and history go with it. Updates don't use up any of a free Apple
+  ID's 10 app IDs per week.
 
-Install from the [Snap Store](https://snapcraft.io/sonora): 
+## How it's built
 
-```sh
-sudo snap install sonora
-```
+- [`crates/mobile`](./crates/mobile) is Sonora's Rust core wrapped as a small library the app talks
+  to in JSON.
+- [`ios`](./ios) is the SwiftUI app, generated with XcodeGen.
+- [`.github/workflows/ios.yml`](./.github/workflows/ios.yml) builds an unsigned `Driftwave.ipa`
+  on GitHub's Macs on every push to the `ios-app` branch.
 
-#### AppImage
+## Not a piracy tool
 
-Download from the [latest release](https://github.com/sonorahq/sonora/releases/latest), make it executable and run
-it:
+Like Sonora, Driftwave does not export decrypted streams or turn protected streams into files,
+and it doesn't get around subscriptions. If a service needs a subscription to play a song, so
+does Driftwave.
 
-```sh
-chmod +x sonora-*.AppImage
-./sonora-*.AppImage
-```
+## Credits and license
 
-#### Other distributions
-
-Some distributions package Sonora themselves. [Repology](https://repology.org/project/sonora/versions) lists them.
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/sonora.svg)](https://repology.org/project/sonora/versions)
-
-### Nix
-
-Pick a channel with the input's ref and install `inputs.sonora.packages.${system}.default`:
-
-```nix
-inputs.sonora.url = "github:sonorahq/sonora/stable";   # the latest release
-inputs.sonora.url = "github:sonorahq/sonora/nightly";  # the nightly
-inputs.sonora.url = "github:sonorahq/sonora";          # main
-```
-
-Every channel is built for x86_64-linux and aarch64-linux and pushed to a binary cache, and `stable` only moves to a
-release once its build is there. Trust the cache and Nix downloads Sonora instead of compiling it:
-
-```nix
-nix.settings = {
-  extra-substituters = [ "https://sonora.cachix.org" ];
-  extra-trusted-public-keys = [ "sonora.cachix.org-1:qbPeDsvZPbwUWHpQS5Oe0bjz5oHAVscHem+MCzwrc9Q=" ];
-};
-```
-
-Building from source on macOS needs Xcode added to the Nix store, because the shaders compile with Apple's Metal compiler.
-
-Configuration with NixOS or Home Manager is provided by the module under `programs.sonora`.
-
-```nix
-{ inputs, ... }: {
-  imports = [ inputs.sonora.nixosModules.default ]; # NixOS
-  # imports = [ inputs.sonora.homeModules.default ]; # Home Manager
-  programs.sonora = {
-    enable = true;
-    settings = {
-      general.provider = "youtube";
-      playback.gapless = true;
-      appearance.theme = "dark";
-    };
-  };
-}
-```
-
-### Windows
-
-#### WinGet
-
-Install with [WinGet](https://github.com/microsoft/winget-cli), which comes with Windows 10 and 11:
-
-```powershell
-winget install SonoraHQ.Sonora
-```
-
-#### Installer
-
-Download and run the [installer](https://github.com/sonorahq/sonora/releases/latest/download/Sonora-Setup.exe),
-or the [ARM installer](https://github.com/sonorahq/sonora/releases/latest/download/Sonora-Setup-arm64.exe)
-on Windows on ARM.
-
-#### Portable
-
-Download the latest `windows-msvc.exe` for your architecture from [Releases](https://github.com/sonorahq/sonora/releases/latest).
-
-### Nightly
-
-[Nightly builds](https://github.com/sonorahq/sonora/releases/tag/nightly-build) are available.
-
-```sh
-brew install --cask nolight132/tap/sonora-nightly
-yay -S sonora-nightly-bin
-nix run github:sonorahq/sonora/nightly
-```
-
-## Community
-
-Feel free to join our [Discord](https://discord.gg/a8N8Tx23rV) server and [Matrix](https://matrix.to/#/#sonora:nolight.dev) space.
-Discord is the primary one, but we do have a Matrix bridge.
-
-## Translations
-
-<!-- i18n:start -->
-
-| Language | Translated | Coverage |
-| --- | --- | --- |
-| English (`en-US`) | 1665/1665 | 100% |
-| Deutsch (`de`) | 1441/1665 | 87% |
-| Español (`es`) | 1479/1665 | 89% |
-| Català (`ca`) | 1448/1665 | 87% |
-| Français (`fr`) | 1415/1665 | 85% |
-| Italiano (`it`) | 1415/1665 | 85% |
-| Bahasa Indonesia (`id`) | 1600/1665 | 96% |
-| 日本語 (`ja`) | 1415/1665 | 85% |
-| 한국어 (`ko`) | 1665/1665 | 100% |
-| Русский (`ru`) | 1473/1665 | 88% |
-| Українська (`uk`) | 1434/1665 | 86% |
-| Polski (`pl`) | 1415/1665 | 85% |
-| Čeština (`cs`) | 1516/1665 | 91% |
-| Português (Brasil) (`pt-BR`) | 1415/1665 | 85% |
-| Português (Portugal) (`pt-PT`) | 1415/1665 | 85% |
-| 简体中文 (`zh-CN`) | 1415/1665 | 85% |
-| 繁體中文 (`zh-TW`) | 1600/1665 | 96% |
-| Türkçe (`tr`) | 1415/1665 | 85% |
-| Shqip (`sq`) | 1415/1665 | 85% |
-| Tiếng Việt (`vi`) | 1415/1665 | 85% |
-| فارسی (`fa`) | 1512/1665 | 91% |
-
-<!-- i18n:end -->
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=sonorahq%2Fsonora&type=date&logscale=&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&legend=top-left" />
- </picture>
-</a>
-
-## Credits
-
-Sonora is built with the help of some incredible open-source projects, including:
-
-- [Zed](https://github.com/zed-industries/zed) — a wonderful editor (~~ab~~)used by all core team members. Conveniently provides `gpui` — their native Rust rendering stack.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — certain YouTube ideas implemented in [ytmusic-rs](https://github.com/sonorahq/ytmusic-rs) :)
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-The Windows executable and installer are built by GitHub Actions from this repository and signed
-through SignPath. The macOS app and disk image are built the same way, signed with Sonora's
-Developer ID certificate and notarized by Apple.
-
-- Reviewers: members of sonorahq
-- Approvers: [@nolight132](https://github.com/nolight132)
-
-What Sonora sends over the network, and to whom, is described in the
-[privacy policy](docs/PRIVACY.md).
-
-## License
-
-Copyright (C) 2026 Sonora Contributors.
-
-Sonora is free software, released under the [GNU General Public License version
-3 or later](COPYING).
-
-Sonora is an unofficial client.
-
-The binary also embeds the [Inter](https://github.com/rsms/inter) typeface (SIL
-Open Font License 1.1) and four interchangeable icon sets:
-[Lucide](https://lucide.dev) (ISC), [Iconoir](https://iconoir.com) (MIT),
-[Remix Icon](https://remixicon.com) 4.8.0 (Apache 2.0) and the
-[Solar](https://www.figma.com/community/file/1166831539721848736) Linear set
-(CC BY 4.0, by 480 Design). Each pack keeps its licence beside its files in
-`assets/icons`. [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) lists every bundled dependency.
+Driftwave is built on [Sonora](https://github.com/sonorahq/sonora) by its contributors. Both are
+free software under the GNU General Public License v3 or later; see [COPYING](./COPYING).
+Driftwave is an unofficial port and isn't made or supported by the Sonora team.

@@ -44,7 +44,7 @@ struct SettingsView: View {
             } header: {
                 Text("About")
             } footer: {
-                Text("Built on Sonora, free software under the GNU GPL v3 or later.")
+                Text("Driftwave is built on Sonora, free software under the GNU GPL v3 or later.")
             }
         }
         .navigationTitle("Settings")

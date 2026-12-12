@@ -1,17 +1,17 @@
-name: Sonora
+name: Driftwave
 options:
   bundleIdPrefix: org.sonorahq
   deploymentTarget:
     iOS: "17.0"
 targets:
-  Sonora:
+  Driftwave:
     type: application
     platform: iOS
     sources: [Sources, Assets.xcassets]
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: Sonora
+        CFBundleDisplayName: Driftwave
         CFBundleShortVersionString: "0.53.0"
         CFBundleVersion: "2"
         UILaunchScreen: {}
@@ -21,7 +21,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # covers from a listener's own server may come over plain http
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
-        NSLocalNetworkUsageDescription: Sonora plays music from servers on your network.
+        NSLocalNetworkUsageDescription: Driftwave plays music from servers on your network.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.sonorahq.ios

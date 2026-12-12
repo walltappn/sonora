@@ -157,7 +157,7 @@ struct LibraryListView: View {
     private var empty: some View {
         ContentUnavailableView(
             "Nothing here yet", systemImage: "music.note",
-            description: local && !["history", "top"].contains(kind) ? Text("Import music from the Library tab, or copy files to Sonora › Music in the Files app.") : nil)
+            description: local && !["history", "top"].contains(kind) ? Text("Import music from the Library tab, or copy files to Driftwave › Music in the Files app.") : nil)
     }
 }
 

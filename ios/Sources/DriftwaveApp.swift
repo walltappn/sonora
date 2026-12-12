@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct SonoraApp: App {
+struct DriftwaveApp: App {
     @State private var player = Player()
     @State private var session = Session()
     @State private var pins = Pins()

@@ -119,7 +119,7 @@ impl Core {
         }
         let spotify = Arc::new(
             spotify::SpotifyProvider::from_env()
-                .with_browser_confirmation(|| "Signed in. You can go back to Sonora.".to_owned()),
+                .with_browser_confirmation(|| "Signed in. You can go back to the app.".to_owned()),
         );
         let providers: Vec<Arc<dyn MusicProvider>> = vec![
             Arc::new(youtube::YouTubeProvider::new()),

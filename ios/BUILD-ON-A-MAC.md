@@ -1,12 +1,12 @@
 # Building the iPhone app on a Mac
 
-This makes `Sonora.ipa`, the file Sideloadly installs on an iPhone. It is unsigned on purpose:
+This makes `Driftwave.ipa`, the file Sideloadly installs on an iPhone. It is unsigned on purpose:
 Sideloadly signs it with the phone owner's Apple ID while installing, so no Apple ID or developer
 account is needed on the Mac.
 
 **For an AI assistant (such as Claude Code) doing this for someone:** follow the steps below in
 order. Ask the Mac's owner before installing each tool. Don't sign anything, don't change Apple
-ID settings, and don't push to any repository. The only thing to hand back is `ios/Sonora.ipa`.
+ID settings, and don't push to any repository. The only thing to hand back is `ios/Driftwave.ipa`.
 
 ## What the Mac needs
 
@@ -30,13 +30,13 @@ bash ios/build-ipa.sh
 ```
 
 The first build takes 15 to 30 minutes, mostly compiling the Rust core. Later builds are much
-faster. When it's done it prints the path of `ios/Sonora.ipa`.
+faster. When it's done it prints the path of `ios/Driftwave.ipa`.
 
 To build a newer version later: `git pull`, then `bash ios/build-ipa.sh` again.
 
 ## Getting it to the phone's owner
 
-Send them `ios/Sonora.ipa` (AirDrop, a cloud drive, a message: it's about 20 to 40 MB). They
+Send them `ios/Driftwave.ipa` (AirDrop, a cloud drive, a message: it's about 20 to 40 MB). They
 install it with Sideloadly over the copy they already have, with the same Apple ID, so their
 settings and sign-ins are kept.
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds an unsigned Sonora.ipa on a Mac, the same way the GitHub build does. Sideloadly signs it
+# Builds an unsigned Driftwave.ipa on a Mac, the same way the GitHub build does. Sideloadly signs it
 # while installing. Run it from anywhere inside the repository, on the ios-app branch.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -20,11 +20,11 @@ cargo build --release --locked -p mobile --target aarch64-apple-ios
 
 cd ios
 xcodegen
-xcodebuild -project Sonora.xcodeproj -scheme Sonora -configuration Release \
+xcodebuild -project Driftwave.xcodeproj -scheme Driftwave -configuration Release \
   -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-rm -rf Payload Sonora.ipa
+rm -rf Payload Driftwave.ipa
 mkdir Payload
-cp -R build/Build/Products/Release-iphoneos/Sonora.app Payload/
-zip -qry Sonora.ipa Payload
+cp -R build/Build/Products/Release-iphoneos/Driftwave.app Payload/
+zip -qry Driftwave.ipa Payload
 rm -rf Payload
-echo "built: $PWD/Sonora.ipa"
+echo "built: $PWD/Driftwave.ipa"
