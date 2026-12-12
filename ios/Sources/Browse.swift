@@ -146,7 +146,10 @@ struct CollectionView: View {
 
     var body: some View {
         Loaded(id: reload) {
-            try await Core.shared.call(item.kind, ["id": item.id], as: CollectionPage.self)
+            // the cover this album was shown with, since its own page may name another
+            var args: [String: Any] = ["id": item.id]
+            if item.kind == "album", let cover = item.art ?? item.cover { args["cover"] = cover }
+            return try await Core.shared.call(item.kind, args, as: CollectionPage.self)
         } content: { page in
             list(page.item)
                 // kept once the page is on screen: set from inside the load, the songs could be

@@ -262,7 +262,10 @@ impl Core {
             }
             "album" => {
                 let id = text(args, "id")?;
-                let detail = self.api(id)?.album(id).await?;
+                let mut detail = self.api(id)?.album(id).await?;
+                if let Some(cover) = args["cover"].as_str().filter(|cover| !cover.is_empty()) {
+                    known_cover(&mut detail, cover);
+                }
                 Ok(json!({
                     "item": wire::album(&detail.album),
                     "tracks": self.out(&detail.tracks),
@@ -1304,4 +1307,19 @@ impl Core {
         self.emit(json!({ "event": "library" }));
         Ok(Value::Null)
     }
+}
+
+/// Puts the cover the app already showed for an album on its page and its songs. A YouTube
+/// album page names the artist's picture first, and the library reading it takes that one.
+fn known_cover(detail: &mut music::AlbumDetail, cover: &str) {
+    let read = detail.album.cover.clone();
+    let read_large = detail.album.cover_large.clone();
+    for track in &mut detail.tracks {
+        let shown = track.cover.as_deref();
+        if shown.is_none() || shown == read.as_deref() || shown == read_large.as_deref() {
+            track.cover = Some(cover.into());
+        }
+    }
+    detail.album.cover = Some(cover.to_owned());
+    detail.album.cover_large = Some(cover.to_owned());
 }

@@ -67,7 +67,15 @@ struct NowPlayingView: View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(player.title ?? player.track?.name ?? "Nothing playing").font(.title3.bold())
-                Text(player.track?.artists ?? "").foregroundStyle(.secondary)
+                if let track = player.track, !track.isStation, let artist = track.artistItem {
+                    Button { open(artist) } label: {
+                        Text(track.artists).foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the artist's page")
+                } else {
+                    Text(player.track?.artists ?? "").foregroundStyle(.secondary)
+                }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
