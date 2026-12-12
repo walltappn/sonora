@@ -84,6 +84,45 @@ jobs:
           if [ "$TRIES" -ge 96 ]; then echo "giving up after $TRIES tries"; exit 0; fi
           gh workflow run ios.yml --repo "$GITHUB_REPOSITORY" --ref ios-app -f tries=$((TRIES + 1))
 
+  # puts the app a Mac built under Releases, where anyone can download it without signing in
+  release:
+    needs: ipa
+    if: always() && github.ref == 'refs/heads/ios-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: Driftwave-*
+          path: built
+      - name: Publish the release
+        run: |
+          ipa=$(ls built/*/Driftwave.ipa 2>/dev/null | head -n 1)
+          if [ -z "$ipa" ]; then echo "no Mac built the app this time, so nothing to release"; exit 0; fi
+          version=$(sed -n 's/.*CFBundleShortVersionString: "\(.*\)"/\1/p' ios/project.yml)
+          tag="v$version-ios.$GITHUB_RUN_NUMBER"
+          change=$(git log -1 --format=%s)
+          cat > notes.md <<NOTES
+          **$change**
+
+          Download \`Driftwave.ipa\` below and install it with [Sideloadly](https://sideloadly.io/).
+          Already have Driftwave? Install it over the app you have, with the same Apple ID, to keep
+          your likes and history. The [README](https://github.com/$GITHUB_REPOSITORY#install-on-your-iphone)
+          has the full steps.
+
+          Built from $GITHUB_SHA.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$tag" "$ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Driftwave $version (build $GITHUB_RUN_NUMBER)" --notes-file notes.md --latest
+
   simulator:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel

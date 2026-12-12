@@ -36,11 +36,10 @@ You need a Windows PC or a Mac, a USB cable, and an Apple ID. A free Apple ID wo
 
 ### 1. Get the app file
 
-1. Open the [iOS build page](https://github.com/walltappn/driftwave/actions/workflows/ios.yml)
-   and pick the newest run with a green check.
-2. Under **Artifacts**, download **Driftwave-macos-…** (any of them, not "simulator"). GitHub asks
-   you to sign in first; a free account is enough.
-3. Unzip it into a new, empty folder. Inside is `Driftwave.ipa`.
+1. Open the [latest release](https://github.com/walltappn/driftwave/releases/latest).
+2. Under **Assets**, download `Driftwave.ipa`. No GitHub account needed.
+
+Every build that finishes on GitHub's Macs is published there automatically.
 
 Or build it yourself on a Mac: see [ios/BUILD-ON-A-MAC.md](./ios/BUILD-ON-A-MAC.md).
 
