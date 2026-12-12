@@ -116,6 +116,13 @@ struct ItemMenu: View {
     }
 }
 
+/// Which load of an album or playlist a page shows.
+private struct Shown: Hashable {
+    let id: String
+    let reload: Int
+    let count: Int
+}
+
 /// An album or a playlist.
 struct CollectionView: View {
     @Environment(Player.self) private var player
@@ -139,13 +146,15 @@ struct CollectionView: View {
 
     var body: some View {
         Loaded(id: reload) {
-            let page = try await Core.shared.call(
-                item.kind, ["id": item.id], as: CollectionPage.self)
-            tracks = page.tracks
-            more = page.more
-            return page
+            try await Core.shared.call(item.kind, ["id": item.id], as: CollectionPage.self)
         } content: { page in
             list(page.item)
+                // kept once the page is on screen: set from inside the load, the songs could be
+                // dropped, as a page opened from a link may be made before it is shown
+                .task(id: Shown(id: item.id, reload: reload, count: page.tracks.count)) {
+                    tracks = page.tracks
+                    more = page.more
+                }
         }
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
