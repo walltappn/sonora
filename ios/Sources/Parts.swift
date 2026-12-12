@@ -157,6 +157,7 @@ struct PlaylistPicker: View {
 /// One thing on a shelf: a song plays, anything else opens.
 struct ItemCard: View {
     @Environment(Player.self) private var player
+    @Environment(\.openItem) private var openItem
     let item: Item
 
     var body: some View {
@@ -181,7 +182,9 @@ struct ItemCard: View {
             }
             .buttonStyle(.plain)
         } else {
-            NavigationLink(value: item) { card }.buttonStyle(.plain)
+            // a button rather than a link: links in a shelf that sits in a list row, as on an
+            // artist's page, do not each open their own page
+            Button { openItem(item) } label: { card }.buttonStyle(.plain)
         }
     }
 
@@ -190,12 +193,33 @@ struct ItemCard: View {
             Cover(address: item.cover, side: 150, round: item.kind == "artist")
                 .padding(.bottom, 2)
             Text(item.name).font(.subheadline.weight(.medium))
-            if let subtitle = item.subtitle, !subtitle.isEmpty {
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            if let details = item.cardDetails {
+                Text(details).font(.caption).foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
         .frame(width: 150)
+    }
+}
+
+extension Item {
+    /// Whether an album is a single, an EP or a whole album, when the service says.
+    var releaseLabel: String? {
+        guard kind == "album", let release = self.release, !release.isEmpty else { return nil }
+        return release
+    }
+
+    /// The line under a card: the kind of release and its year, or else who made it.
+    var cardDetails: String? {
+        let year = self.year.flatMap { $0 > 0 ? String($0) : nil }
+        let parts = [releaseLabel, year ?? subtitle].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The line under a row: the kind of release and who made it.
+    var rowDetails: String? {
+        let parts = [releaseLabel, subtitle].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -227,8 +251,8 @@ struct ItemRow: View {
                 Cover(address: item.cover, side: 50, round: item.kind == "artist")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name)
-                    if let subtitle = item.subtitle, !subtitle.isEmpty {
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    if let details = item.rowDetails {
+                        Text(details).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1)

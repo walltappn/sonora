@@ -234,7 +234,8 @@ struct CollectionView: View {
 
     private func header(_ shown: Item) -> some View {
         let year = shown.year.flatMap { $0 > 0 ? String($0) : nil }
-        let details = [shown.subtitle, year].compactMap { $0 }.filter { !$0.isEmpty }
+        let release = shown.releaseLabel ?? item.releaseLabel
+        let details = [release, shown.subtitle, year].compactMap { $0 }.filter { !$0.isEmpty }
         return VStack(spacing: 10) {
             Cover(address: shown.art ?? item.art ?? tracks.first?.art, side: 220)
             Text(shown.name.isEmpty ? item.name : shown.name)
